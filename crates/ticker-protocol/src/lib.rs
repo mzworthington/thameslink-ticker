@@ -1,6 +1,12 @@
 //! Shared doorway ticker domain types (`#![no_std]`).
 #![no_std]
 
+mod trains;
+mod weather;
+
+pub use trains::{evaluate_thameslink_services, ServiceSnapshot};
+pub use weather::{evaluate_weather_windows, HourlyWeather};
+
 use core::fmt::{self, Write};
 use heapless::String;
 use serde::{Deserialize, Serialize};
