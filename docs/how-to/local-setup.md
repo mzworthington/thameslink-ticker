@@ -38,10 +38,11 @@ Optional after the core install:
    cargo check --workspace --all-targets
    ```
 
-4. (Optional) Build Worker Wasm artefacts:
+4. (Optional) Build or run the Worker locally. Wrangler reads secrets from `.dev.vars`, not from shell env alone—see [Run the Worker locally](./run-worker-locally.md):
 
    ```bash
    mise run worker-build
+   mise run worker-dev   # writes crates/ticker-worker/.dev.vars from THAMESLINK_TICKER_API_KEY
    ```
 
 5. (Optional) Install and check infra when you touch Pulumi:

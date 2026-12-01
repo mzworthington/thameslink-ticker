@@ -10,7 +10,7 @@ Machine-to-machine JSON for the Pico doorway matrix. Full schema and examples li
 | --- | --- |
 | Base URL | `https://thameslink-ticker.mzworthington.co.uk` |
 | Operation | `GET /` (`getTickerPayload`) |
-| Auth | `Authorization: Bearer <TICKER_API_KEY>` |
+| Auth | `Authorization: Bearer <THAMESLINK_TICKER_API_KEY>` |
 | Force bench poll | `?force=1` (still requires Bearer) |
 | Success | `200` + `Cache-Control: public, max-age=60` + `TickerPayload` JSON |
 | Auth failure | `401` + `WWW-Authenticate: Bearer` (no upstream I/O) |

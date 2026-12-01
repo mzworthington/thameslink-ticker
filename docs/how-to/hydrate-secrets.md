@@ -13,7 +13,7 @@ Use Bitwarden Secrets Manager so credentials never land in git.
 
    | Name | Consumer |
    | --- | --- |
-   | `TICKER_API_KEY` or `THAMESLINK_TICKER_API_KEY` | Worker secret and Pico build |
+   | `THAMESLINK_TICKER_API_KEY` or `THAMESLINK_THAMESLINK_TICKER_API_KEY` | Worker secret and Pico build |
    | `RTT_USER` / `RTT_PASS` | Worker → Realtime Trains (when live adapters land) |
    | `WIFI_SSID` / `WIFI_PASSWORD` | Pico build |
    | `CLOUDFLARE_API_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |

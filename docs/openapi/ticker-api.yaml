@@ -8,7 +8,7 @@ info:
     Dark-by-default product rules live in the domain catalog; this contract is the
     published language at the Worker edge.
 
-    Secrets (`TICKER_API_KEY`, Realtime Trains credentials) are never part of this
+    Secrets (`THAMESLINK_TICKER_API_KEY`, Realtime Trains credentials) are never part of this
     document. Hydrate them via Bitwarden Secrets Manager (`bws`).
   contact:
     name: Matthew Z Worthington
@@ -143,7 +143,7 @@ components:
       scheme: bearer
       bearerFormat: opaque
       description: |
-        Shared secret `TICKER_API_KEY`. Compare in constant time.
+        Shared secret `THAMESLINK_TICKER_API_KEY`. Compare in constant time.
         Reject before any Realtime Trains or Open-Meteo I/O.
 
   schemas:

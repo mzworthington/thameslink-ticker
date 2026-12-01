@@ -31,7 +31,7 @@ impl AnalyticsSink for WorkersAnalyticsSink {
 
 #[event(fetch)]
 pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
-    let expected_key = env.secret("TICKER_API_KEY")?.to_string();
+    let expected_key = env.secret("THAMESLINK_TICKER_API_KEY")?.to_string();
     let authorization = req.headers().get("Authorization")?;
     let force = req
         .url()?

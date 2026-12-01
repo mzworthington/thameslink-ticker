@@ -180,10 +180,10 @@ Never commit secrets or `.env` with credentials. Hydrate via Bitwarden Secrets M
 | `CLOUDFLARE_API_TOKEN` | Pulumi / CI | Provider auth |
 | `PULUMI_ACCESS_TOKEN` | Pulumi / CI | State backend |
 | `RTT_USER` / `RTT_PASS` | Worker secrets | `api.rtt.io` Basic auth |
-| `TICKER_API_KEY` | Worker secret **and** pico `env!` at build | Bearer shared secret |
+| `THAMESLINK_TICKER_API_KEY` | Worker secret **and** pico `env!` at build | Bearer shared secret |
 | `WIFI_SSID` / `WIFI_PASSWORD` | pico build env | Local Wi-Fi |
 
-Account/zone/hostname: `infra/Pulumi.prod.yaml`. Local: `bws run -- <command>` or exported env. CI: repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `TICKER_API_KEY`.
+Account/zone/hostname: `infra/Pulumi.prod.yaml`. Local: `bws run -- <command>` or exported env. CI: repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`.
 
 ### 2.5 Observability
 
@@ -203,7 +203,7 @@ Skills: `agent-api-contract` · `profile-api`. Canonical contract: [`docs/openap
 ### 3.1 Endpoint
 
 - `GET https://thameslink-ticker.mzworthington.co.uk/`
-- Header: `Authorization: Bearer <TICKER_API_KEY>` (constant-time compare; reject before upstream I/O).
+- Header: `Authorization: Bearer <THAMESLINK_TICKER_API_KEY>` (constant-time compare; reject before upstream I/O).
 - Query: `?force=1` bypasses commute window for bench; still requires valid Bearer.
 - Success: `200` + `Cache-Control: public, max-age=60` + JSON body.
 - Auth failure: `401` + `WWW-Authenticate: Bearer`.
@@ -376,7 +376,7 @@ Looking into the 16-pin IDC (key left, pin 1 top-left):
 
 | Core | Role |
 |------|------|
-| **0** | cyw43 Wi-Fi, DHCP, HTTPS (`reqwless` + `embedded-tls`), Bearer header from `env!("TICKER_API_KEY")`, `serde_json_core` decode, button interrupt → publish `DisplayState` on `embassy_sync::watch::Watch` |
+| **0** | cyw43 Wi-Fi, DHCP, HTTPS (`reqwless` + `embedded-tls`), Bearer header from `env!("THAMESLINK_TICKER_API_KEY")`, `serde_json_core` decode, button interrupt → publish `DisplayState` on `embassy_sync::watch::Watch` |
 | **1** | PIO HUB75 BCM scan + `render_state` so TLS never starves the matrix |
 
 Flash/build only under `bws run` so Wi-Fi and API key are compile-time env, never committed.

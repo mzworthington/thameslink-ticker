@@ -13,9 +13,9 @@ const zoneName = config.get("zoneName") ?? "mzworthington.co.uk";
 const hostname = config.get("hostname") ?? "thameslink-ticker.mzworthington.co.uk";
 const workerName = config.get("workerName") ?? "thameslink-ticker";
 
-// Worker binding stays `TICKER_API_KEY`; CI/local may also supply `THAMESLINK_TICKER_API_KEY`.
+// Worker binding stays `THAMESLINK_TICKER_API_KEY`; CI/local may also supply `THAMESLINK_THAMESLINK_TICKER_API_KEY`.
 const tickerApiKey = pulumi.secret(
-  resolveSecret(process.env, "TICKER_API_KEY", ["THAMESLINK_TICKER_API_KEY"]),
+  resolveSecret(process.env, "THAMESLINK_TICKER_API_KEY", ["THAMESLINK_THAMESLINK_TICKER_API_KEY"]),
 );
 
 const workerBuildDir = path.resolve(process.cwd(), "../crates/ticker-worker/build");
@@ -40,7 +40,7 @@ const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
     },
   },
   bindings: [
-    { name: "TICKER_API_KEY", type: "secret_text", text: tickerApiKey },
+    { name: "THAMESLINK_TICKER_API_KEY", type: "secret_text", text: tickerApiKey },
     {
       name: "ANALYTICS",
       type: "analytics_engine",

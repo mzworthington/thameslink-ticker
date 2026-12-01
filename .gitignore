@@ -3,6 +3,10 @@
 debug
 target
 crates/ticker-worker/build/
+# Wrangler / Miniflare local cache, state, and tmp bundles
+**/.wrangler/
+.dev.vars
+**/.dev.vars
 node_modules/
 .pnpm-store/
 infra/node_modules/
