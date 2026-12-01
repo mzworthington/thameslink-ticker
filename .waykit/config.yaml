@@ -1,0 +1,4 @@
+handover: .waykit/handover
+spec: docs/spec
+glossary: docs/glossary.md
+specArchive: docs/spec/archive

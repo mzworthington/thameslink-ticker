@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: Thameslink Ticker Edge API
+  version: 0.1.0
+  summary: Authenticated doorway payload for HHE→LBG Thameslink and weather cues.
+  description: |
+    Machine-to-machine JSON for the Pico 2 W doorway matrix.
+    Dark-by-default product rules live in the domain catalog; this contract is the
+    published language at the Worker edge.
+
+    Secrets (`TICKER_API_KEY`, Realtime Trains credentials) are never part of this
+    document. Hydrate them via Bitwarden Secrets Manager (`bws`).
+  contact:
+    name: Matthew Z Worthington
+  license:
+    name: UNLICENSED
+
+servers:
+  - url: https://thameslink-ticker.mzworthington.co.uk
+    description: Production Cloudflare Worker
+
+tags:
+  - name: ticker
+    description: Doorway snapshot for the hallway fixture
+
+paths:
+  /:
+    get:
+      operationId: getTickerPayload
+      tags: [ticker]
+      summary: Fetch the current doorway ticker payload
+      description: |
+        Requires a Bearer token. Unauthenticated requests return `401` before any
+        upstream Realtime Trains or Open-Meteo call.
+
+        Outside the weekday London commute window (`06:45–09:15`, Mon–Fri), the
+        Worker returns an inactive payload unless `force=1` is set (still authenticated).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: force
+          in: query
+          required: false
+          description: |
+            When `1`, bypasses the commute-window gate for bench testing.
+            Does not bypass authentication.
+          schema:
+            type: string
+            enum: ["1"]
+      responses:
+        "200":
+          description: Snapshot for the matrix (active or inactive).
+          headers:
+            Cache-Control:
+              description: Edge cache hint for the device poller.
+              schema:
+                type: string
+                examples:
+                  - public, max-age=60
+            WWW-Authenticate:
+              description: Not set on success.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TickerPayload"
+              examples:
+                inactive:
+                  summary: Outside commute window or forced quiet
+                  value:
+                    active: false
+                    train:
+                      status: inactive
+                      line1: ""
+                      line2: ""
+                    weather:
+                      alert: false
+                      summary: ""
+                minorDelay:
+                  summary: Amber delay with next healthy TL
+                  value:
+                    active: true
+                    train:
+                      status: minor
+                      line1: "07:42 +12m"
+                      line2: "NEXT 07:54"
+                    weather:
+                      alert: false
+                      summary: ""
+                disruptedWithRain:
+                  summary: Cancelled service plus rain cue
+                  value:
+                    active: true
+                    train:
+                      status: disrupted
+                      line1: "07:42 CANC"
+                      line2: "NEXT 08:02"
+                    weather:
+                      alert: true
+                      summary: "RAIN 17:00"
+                weatherOnly:
+                  summary: Trains ok, frost or rain cue only
+                  value:
+                    active: true
+                    train:
+                      status: ok
+                      line1: ""
+                      line2: ""
+                    weather:
+                      alert: true
+                      summary: "1C FROST"
+                feedError:
+                  summary: Degraded train cue when upstream fails
+                  value:
+                    active: true
+                    train:
+                      status: disrupted
+                      line1: "FEED ERROR"
+                      line2: "CHECK APP"
+                    weather:
+                      alert: false
+                      summary: ""
+        "401":
+          description: Missing or invalid Bearer token. Upstream APIs are not contacted.
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+                examples:
+                  - Bearer
+          content:
+            text/plain:
+              schema:
+                type: string
+                examples:
+                  - Unauthorized
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: |
+        Shared secret `TICKER_API_KEY`. Compare in constant time.
+        Reject before any Realtime Trains or Open-Meteo I/O.
+
+  schemas:
+    DisplayLine:
+      type: string
+      maxLength: 10
+      description: |
+        Matrix line budget for `FONT_5X8` inside a 2px border (10 ASCII characters).
+        Producers truncate; consumers must not assume longer strings.
+      examples:
+        - "07:42 +12m"
+        - "NEXT 07:54"
+        - "RAIN 17:00"
+
+    TrainSeverity:
+      type: string
+      enum: [inactive, ok, minor, disrupted]
+      description: |
+        - `inactive` — outside commute aggregation / quiet factory
+        - `ok` — next TL services within noise (<5m) or no flagged TL
+        - `minor` — TL delay 5–14 minutes
+        - `disrupted` — cancelled or delay ≥15 minutes (or degraded feed error)
+
+    TrainInfo:
+      type: object
+      additionalProperties: false
+      required: [status, line1, line2]
+      properties:
+        status:
+          $ref: "#/components/schemas/TrainSeverity"
+        line1:
+          $ref: "#/components/schemas/DisplayLine"
+        line2:
+          $ref: "#/components/schemas/DisplayLine"
+
+    WeatherInfo:
+      type: object
+      additionalProperties: false
+      required: [alert, summary]
+      properties:
+        alert:
+          type: boolean
+          description: True when rain or frost thresholds fire for HHE or LBG.
+        summary:
+          $ref: "#/components/schemas/DisplayLine"
+
+    TickerPayload:
+      type: object
+      additionalProperties: false
+      required: [active, train, weather]
+      properties:
+        active:
+          type: boolean
+          description: |
+            False outside the commute window (unless `force=1`) or when the Worker
+            deliberately returns the inactive factory. The device stays dark when
+            `active` is false, or when train is `ok` and weather.alert is false.
+        train:
+          $ref: "#/components/schemas/TrainInfo"
+        weather:
+          $ref: "#/components/schemas/WeatherInfo"
