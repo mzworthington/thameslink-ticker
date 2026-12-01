@@ -2,7 +2,7 @@
 
 ## Setup
 
-See the project README for toolchain and local commands.
+Follow [Set up a local development environment](./docs/how-to/local-setup.md), then [Verify the Rust workspace](./docs/tutorials/verify-the-workspace.md).
 
 ## Commits and pull requests
 

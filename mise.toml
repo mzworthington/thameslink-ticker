@@ -1,0 +1,46 @@
+# Thameslink Ticker toolchain: Rust workspace + Worker Wasm + Pulumi infra.
+# `mise install` then `mise trust` / activate this directory.
+[tools]
+rust = {
+  version = "1.100.1",
+  profile = "default",
+  components = ["clippy", "rustfmt"],
+  targets = ["wasm32-unknown-unknown"],
+}
+node = "24.23.0"
+pnpm = "11.20.0"
+pulumi = "3.261.0"
+bitwarden-secrets-manager = "2.1.0"
+"cargo:worker-build" = "0.9.0"
+
+[tasks.install-tools]
+description = "Install pinned tools from mise.toml"
+run = "mise install"
+
+[tasks.install]
+description = "Install infra Node dependencies"
+run = "pnpm --dir infra install"
+
+[tasks.install-pico-target]
+description = "Add the RP2350 / Pico 2 W rustup target (firmware builds)"
+run = "rustup target add thumbv8m.main-none-eabihf"
+
+[tasks.verify]
+description = "Host workspace fmt, Clippy, and tests (matches CI verify)"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+  "cargo test --workspace --all-targets",
+]
+
+[tasks.worker-build]
+description = "Build ticker-worker Wasm artefacts under crates/ticker-worker/build/"
+run = "cd crates/ticker-worker && worker-build --release"
+
+[tasks.infra-test]
+description = "Run Pulumi package unit tests"
+run = "pnpm --dir infra test"
+
+[tasks.infra-typecheck]
+description = "Typecheck Pulumi TypeScript"
+run = "pnpm --dir infra typecheck"

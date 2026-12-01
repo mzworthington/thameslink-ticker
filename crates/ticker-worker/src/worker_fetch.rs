@@ -5,9 +5,29 @@ use chrono_tz::Europe::London;
 use worker::*;
 
 use crate::{
-    aggregate_ticker_payload, is_commute_window_uk, plan_edge_get, EdgePlan, UkCivilTime, Weekday,
+    aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
+    emit_analytics_sample, is_commute_window_uk, plan_edge_get, AnalyticsSample, AnalyticsSink,
+    AnalyticsWriteError, EdgePlan, UkCivilTime, Weekday,
 };
 use ticker_protocol::{TickerPayload, TrainInfo, TrainSeverity, WeatherInfo};
+
+struct WorkersAnalyticsSink {
+    dataset: AnalyticsEngineDataset,
+}
+
+impl AnalyticsSink for WorkersAnalyticsSink {
+    fn write_data_point(
+        &mut self,
+        sample: &AnalyticsSample<'_>,
+    ) -> Result<(), AnalyticsWriteError> {
+        AnalyticsEngineDataPointBuilder::new()
+            .indexes([sample.index])
+            .blobs([sample.status, sample.line1, sample.weather_summary])
+            .doubles([sample.max_delay_mins])
+            .write_to(&self.dataset)
+            .map_err(|_| AnalyticsWriteError)
+    }
+}
 
 #[event(fetch)]
 pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
@@ -29,6 +49,7 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
 
     match plan {
         EdgePlan::Unauthorized { www_authenticate } => {
+            emit_from_env(&env, &analytics_sample_unauthorized());
             let mut resp = Response::error("Unauthorized", 401)?;
             if www_authenticate {
                 resp.headers_mut().set("WWW-Authenticate", "Bearer")?;
@@ -38,8 +59,19 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         EdgePlan::Ok {
             payload,
             cache_max_age,
-        } => json_cached(&payload, cache_max_age),
+        } => {
+            emit_from_env(&env, &analytics_sample_from_payload(&payload));
+            json_cached(&payload, cache_max_age)
+        }
     }
+}
+
+fn emit_from_env(env: &Env, sample: &AnalyticsSample<'_>) {
+    let Ok(dataset) = env.analytics_engine("ANALYTICS") else {
+        return;
+    };
+    let mut sink = WorkersAnalyticsSink { dataset };
+    let _ = emit_analytics_sample(&mut sink, sample);
 }
 
 fn live_or_placeholder_payload() -> TickerPayload {

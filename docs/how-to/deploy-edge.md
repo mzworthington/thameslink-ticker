@@ -7,7 +7,7 @@ Publish the Wasm Worker and custom hostname with Pulumi.
 - Wasm build outputs under `crates/ticker-worker/build/` (`worker-build --release`)
 - Env (or GitHub Actions secrets): `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `TICKER_API_KEY`
 - Account/zone/hostname live in `infra/Pulumi.prod.yaml` (not secrets)
-- Analytics Engine binding is **not** required for the initial host (enable AE before MZW-219)
+- Analytics Engine dataset binding `ANALYTICS` → `thameslink_ticker_events` (Pulumi Worker binding)
 
 ## Steps
 

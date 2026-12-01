@@ -13,3 +13,7 @@ main = "./index.js"
 [[build.upload.rules]]
 globs = ["**/*.wasm"]
 type = "CompiledWasm"
+
+[[analytics_engine_datasets]]
+binding = "ANALYTICS"
+dataset = "thameslink_ticker_events"

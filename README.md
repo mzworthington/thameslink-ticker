@@ -7,7 +7,7 @@ A dark-by-default doorway matrix for the Haywards Heath → London Bridge Thames
 Start at [`docs/README.md`](./docs/README.md):
 
 - Tutorial: verify fmt, Clippy, and tests
-- How-to: hydrate secrets with `bws`
+- How-to: [local setup](./docs/how-to/local-setup.md), hydrate secrets with `bws`, deploy the edge Worker
 - Reference: edge API and environment names
 - Explanation: C4 architecture, poll sequence, dark-means-good flow
 
@@ -21,10 +21,10 @@ Wire contract (source of truth): [`docs/openapi/ticker-api.yaml`](./docs/openapi
 | `ticker-worker` | Cloudflare Worker (Wasm) edge aggregator |
 | `ticker-pico` | Pico 2 W firmware (embassy) |
 
+Toolchain: `mise install` (see [`docs/how-to/local-setup.md`](./docs/how-to/local-setup.md)).
+
 ```bash
-cargo fmt --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace --all-targets
+mise run verify
 ```
 
 ## License

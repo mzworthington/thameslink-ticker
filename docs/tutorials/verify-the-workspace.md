@@ -4,26 +4,22 @@ Follow this once after cloning so you know fmt, Clippy, and the behavior catalog
 
 ## Prerequisites
 
-- Rust stable with `rustfmt` and `clippy` (see root `mise.toml` when present, otherwise rustup)
+- Local toolchain from [Set up a local development environment](../how-to/local-setup.md) (`mise install`)
 - Network only if Cargo must fetch crates
 
 ## Steps
 
-1. From the repository root, check formatting:
+1. From the repository root, run the verify task (fmt, Clippy, tests):
+
+   ```bash
+   mise run verify
+   ```
+
+   Or the same commands CI uses:
 
    ```bash
    cargo fmt --check
-   ```
-
-2. Deny Clippy warnings on host workspace targets:
-
-   ```bash
    cargo clippy --workspace --all-targets --all-features -- -D warnings
-   ```
-
-3. Run the catalog, including the OpenAPI contract tests:
-
-   ```bash
    cargo test --workspace --all-targets
    ```
 

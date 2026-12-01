@@ -41,7 +41,7 @@ Phase handovers: `.waykit/handover/` (or `~/.agents/handover/thameslink-ticker/`
 
 ## Toolchain
 
-Prefer `mise.toml` once the crate lands (rustc, cargo, clippy, rustfmt). Until then use the system or rustup toolchain.
+Pinned in `mise.toml` (`mise install`): rustc/cargo with clippy + rustfmt + `wasm32-unknown-unknown`, Node/pnpm, Pulumi, `bws`, and `worker-build`. Pico target: `mise run install-pico-target`.
 
 MCP: kit `default` in `.cursor/mcp.json`. Do not stack vendor profiles onto that file; use `wk mcp <profile> --project`, then `wk mcp restore --project`.
 

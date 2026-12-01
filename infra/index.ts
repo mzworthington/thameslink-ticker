@@ -39,8 +39,14 @@ const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
       contentType: "application/wasm",
     },
   },
-  // Analytics Engine binding lands with MZW-219 once AE is enabled on the account.
-  bindings: [{ name: "TICKER_API_KEY", type: "secret_text", text: tickerApiKey }],
+  bindings: [
+    { name: "TICKER_API_KEY", type: "secret_text", text: tickerApiKey },
+    {
+      name: "ANALYTICS",
+      type: "analytics_engine",
+      dataset: "thameslink_ticker_events",
+    },
+  ],
 });
 
 const workerDomain = new cloudflare.WorkersCustomDomain("thameslink-ticker-domain", {
