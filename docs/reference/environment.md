@@ -4,9 +4,10 @@ Names only. Values come from Bitwarden Secrets Manager (`bws`), never from commi
 
 | Name | Used by | Purpose |
 | --- | --- | --- |
-| `TICKER_API_KEY` | Worker, Pico | Shared Bearer secret |
-| `RTT_USER` | Worker | Realtime Trains basic auth user |
-| `RTT_PASS` | Worker | Realtime Trains basic auth password |
+| `TICKER_API_KEY` | Worker, Pico | Shared Bearer secret (Worker binding name) |
+| `THAMESLINK_TICKER_API_KEY` | Bitwarden → deploy | Alias accepted by Pulumi when `TICKER_API_KEY` is unset |
+| `RTT_USER` | Worker (when live adapters land) | Realtime Trains basic auth user |
+| `RTT_PASS` | Worker (when live adapters land) | Realtime Trains basic auth password |
 | `WIFI_SSID` | Pico | Local Wi-Fi SSID at firmware build |
 | `WIFI_PASSWORD` | Pico | Local Wi-Fi password at firmware build |
 | `CLOUDFLARE_API_TOKEN` | Pulumi / CI | Cloudflare provider |

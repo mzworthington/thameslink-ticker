@@ -1,7 +1,7 @@
 {
   "name": "thameslink-ticker-infra",
   "private": true,
-  "type": "module",
+  "main": "index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test *.test.ts"

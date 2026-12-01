@@ -2,5 +2,6 @@ name: thameslink-ticker
 runtime:
   name: nodejs
   options:
+    packagemanager: pnpm
     typescript: true
 description: Cloudflare Worker, Analytics Engine, and custom domain for thameslink-ticker.mzworthington.co.uk
