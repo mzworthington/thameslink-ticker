@@ -10,4 +10,6 @@ description = "RP2350 doorway matrix firmware (embassy-rp; host stub for workspa
 workspace = true
 
 [dependencies]
+heapless = { version = "0.8", default-features = false, features = ["serde"] }
+serde-json-core = { version = "0.6", default-features = false }
 ticker-protocol = { path = "../ticker-protocol" }

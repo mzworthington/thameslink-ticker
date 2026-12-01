@@ -529,6 +529,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-json-core"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b81787e655bd59cecadc91f7b6b8651330b2be6c33246039a65e5cd6f4e0828"
+dependencies = [
+ "ryu",
+ "serde",
+]
+
+[[package]]
 name = "serde-wasm-bindgen"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -691,6 +701,8 @@ dependencies = [
 name = "ticker-pico"
 version = "0.1.0"
 dependencies = [
+ "heapless",
+ "serde-json-core",
  "ticker-protocol",
 ]
 
