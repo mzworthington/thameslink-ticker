@@ -10,4 +10,5 @@ description = "Cloudflare Worker edge aggregator for the doorway ticker"
 workspace = true
 
 [dependencies]
+subtle = "2.6"
 ticker-protocol = { path = "../ticker-protocol" }
