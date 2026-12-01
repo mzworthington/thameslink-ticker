@@ -16,9 +16,8 @@ Use Bitwarden Secrets Manager so credentials never land in git.
    | `TICKER_API_KEY` or `THAMESLINK_TICKER_API_KEY` | Worker secret and Pico build |
    | `RTT_USER` / `RTT_PASS` | Worker → Realtime Trains (when live adapters land) |
    | `WIFI_SSID` / `WIFI_PASSWORD` | Pico build |
-   | `CLOUDFLARE_API_TOKEN` | Pulumi / CI |
-   | `CLOUDFLARE_ACCOUNT_ID` | Pulumi / CI |
-   | `PULUMI_ACCESS_TOKEN` | Pulumi / CI |
+   | `CLOUDFLARE_API_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |
+   | `PULUMI_ACCESS_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |
 
 2. Prefix the command you need:
 

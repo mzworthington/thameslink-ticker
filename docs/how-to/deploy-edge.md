@@ -1,11 +1,12 @@
 # Deploy the edge Worker
 
-Publish the Wasm Worker and custom hostname with Pulumi, using Bitwarden for secrets.
+Publish the Wasm Worker and custom hostname with Pulumi.
 
 ## Prerequisites
 
 - Wasm build outputs under `crates/ticker-worker/build/` (`worker-build --release`)
-- `bws` authenticated; keys include `CLOUDFLARE_*`, `PULUMI_ACCESS_TOKEN`, and `THAMESLINK_TICKER_API_KEY` (or `TICKER_API_KEY`)
+- Env (or GitHub Actions secrets): `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `TICKER_API_KEY`
+- Account/zone/hostname live in `infra/Pulumi.prod.yaml` (not secrets)
 - Analytics Engine binding is **not** required for the initial host (enable AE before MZW-219)
 
 ## Steps
@@ -16,16 +17,16 @@ Publish the Wasm Worker and custom hostname with Pulumi, using Bitwarden for sec
    cd crates/ticker-worker && worker-build --release
    ```
 
-2. Preview from `infra/`:
+2. Preview from `infra/` (with the three env vars set, or via `bws run --` locally):
 
    ```bash
-   bws run -- pulumi preview --stack prod
+   pulumi preview --stack prod
    ```
 
 3. Apply:
 
    ```bash
-   bws run -- pulumi up --stack prod
+   pulumi up --stack prod
    ```
 
 ## Check
@@ -34,8 +35,9 @@ Publish the Wasm Worker and custom hostname with Pulumi, using Bitwarden for sec
 curl -sS -o /dev/null -w '%{http_code}\n' https://thameslink-ticker.mzworthington.co.uk/
 # expect 401
 
-bws run -- sh -c 'curl -sS -A pico-ticker/0.1 -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KEY:-$TICKER_API_KEY}" "https://thameslink-ticker.mzworthington.co.uk/?force=1"'
+curl -sS -A pico-ticker/0.1 -H "Authorization: Bearer ${TICKER_API_KEY}" \
+  "https://thameslink-ticker.mzworthington.co.uk/?force=1"
 # expect JSON TickerPayload with Cache-Control max-age=60
 ```
 
-CI: `.github/workflows/deploy.yml` on `main` (needs repository secret `BWS_ACCESS_TOKEN` and Environment `pulumi-prod`).
+CI: `.github/workflows/deploy.yml` on `main` (Environment `pulumi-prod`; repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `TICKER_API_KEY`).

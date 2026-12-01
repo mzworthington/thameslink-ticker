@@ -12,6 +12,6 @@ export function resolveSecret(
     }
   }
   throw new Error(
-    `Missing required environment variable ${primary} (aliases: ${aliases.join(", ") || "none"}; hydrate via bws)`,
+    `Missing required environment variable ${primary} (aliases: ${aliases.join(", ") || "none"})`,
   );
 }

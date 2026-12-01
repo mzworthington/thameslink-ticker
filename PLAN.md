@@ -178,13 +178,12 @@ Never commit secrets or `.env` with credentials. Hydrate via Bitwarden Secrets M
 | Secret | Consumer | Purpose |
 |--------|----------|---------|
 | `CLOUDFLARE_API_TOKEN` | Pulumi / CI | Provider auth |
-| `CLOUDFLARE_ACCOUNT_ID` | Pulumi / CI | Account |
 | `PULUMI_ACCESS_TOKEN` | Pulumi / CI | State backend |
 | `RTT_USER` / `RTT_PASS` | Worker secrets | `api.rtt.io` Basic auth |
 | `TICKER_API_KEY` | Worker secret **and** pico `env!` at build | Bearer shared secret |
 | `WIFI_SSID` / `WIFI_PASSWORD` | pico build env | Local Wi-Fi |
 
-Local: `bws run -- <command>`. CI: repository secret `BWS_ACCESS_TOKEN` + `bitwarden/sm-action`.
+Account/zone/hostname: `infra/Pulumi.prod.yaml`. Local: `bws run -- <command>` or exported env. CI: repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `TICKER_API_KEY`.
 
 ### 2.5 Observability
 

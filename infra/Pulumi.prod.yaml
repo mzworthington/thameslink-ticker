@@ -1,4 +1,5 @@
 config:
+  thameslink-ticker:accountId: fe0bb0a89551958509fe4d65883026cc
   thameslink-ticker:zoneName: mzworthington.co.uk
   thameslink-ticker:hostname: thameslink-ticker.mzworthington.co.uk
   thameslink-ticker:workerName: thameslink-ticker

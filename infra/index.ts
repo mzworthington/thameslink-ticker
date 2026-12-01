@@ -8,12 +8,12 @@ import { resolveWorkerArtifacts } from "./workerArtifacts";
 import { zoneLookupArgs } from "./zoneLookup";
 
 const config = new pulumi.Config();
-const accountId = resolveSecret(process.env, "CLOUDFLARE_ACCOUNT_ID");
+const accountId = config.require("accountId");
 const zoneName = config.get("zoneName") ?? "mzworthington.co.uk";
 const hostname = config.get("hostname") ?? "thameslink-ticker.mzworthington.co.uk";
 const workerName = config.get("workerName") ?? "thameslink-ticker";
 
-// Worker binding stays `TICKER_API_KEY`; Bitwarden may store `THAMESLINK_TICKER_API_KEY`.
+// Worker binding stays `TICKER_API_KEY`; CI/local may also supply `THAMESLINK_TICKER_API_KEY`.
 const tickerApiKey = pulumi.secret(
   resolveSecret(process.env, "TICKER_API_KEY", ["THAMESLINK_TICKER_API_KEY"]),
 );
