@@ -11,10 +11,16 @@ use core::fmt::{self, Write};
 use heapless::String;
 use serde::{Deserialize, Serialize};
 
+/// Matrix line budget locked to the `OpenAPI` schema `DisplayLine.maxLength`.
+pub const DISPLAY_LINE_MAX_LEN: usize = 10;
+
+/// Wire spellings for `TrainSeverity`, locked to the `OpenAPI` schema enum.
+pub const TRAIN_SEVERITY_WIRE: &[&str] = &["inactive", "ok", "minor", "disrupted"];
+
 /// A validated display line that fits the 10-character matrix budget.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct DisplayLine(String<10>);
+pub struct DisplayLine(String<DISPLAY_LINE_MAX_LEN>);
 
 impl DisplayLine {
     /// Empty line.
@@ -26,8 +32,8 @@ impl DisplayLine {
     /// Truncates gracefully at 10 ASCII characters without panicking.
     #[must_use]
     pub fn from_truncated(input: &str) -> Self {
-        let mut buf = String::<10>::new();
-        for ch in input.chars().take(10) {
+        let mut buf = String::<DISPLAY_LINE_MAX_LEN>::new();
+        for ch in input.chars().take(DISPLAY_LINE_MAX_LEN) {
             if buf.push(ch).is_err() {
                 break;
             }

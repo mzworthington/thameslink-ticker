@@ -1,0 +1,6 @@
+name: thameslink-ticker
+runtime:
+  name: nodejs
+  options:
+    typescript: true
+description: Cloudflare Worker, Analytics Engine, and custom domain for thameslink-ticker.mzworthington.co.uk

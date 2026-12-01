@@ -199,7 +199,7 @@ Ensure AI Crawl Control / robots rules on the zone do not block the Pico’s min
 
 ## 3. Wire contract
 
-Skills: `agent-api-contract` · `profile-api`. Canonical contract: [`docs/openapi/ticker-api.yaml`](./docs/openapi/ticker-api.yaml).
+Skills: `agent-api-contract` · `profile-api`. Canonical contract: [`docs/openapi/ticker-api.yaml`](./docs/openapi/ticker-api.yaml) (**contract-first**). Host tests in `ticker-protocol` (`openapi_contract`) deserialize every success example and lock `TrainSeverity` / `DisplayLine` constraints to shared wire constants. Operator docs: [`docs/README.md`](./docs/README.md).
 
 ### 3.1 Endpoint
 
