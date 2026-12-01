@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveWorkerArtifacts } from "./workerArtifacts.ts";
+import { resolveWorkerArtifacts } from "./workerArtifacts.js";
+import { zoneLookupArgs } from "./zoneLookup.js";
 
 test("resolveWorkerArtifacts requires shim and wasm", () => {
   assert.throws(
@@ -12,4 +13,10 @@ test("resolveWorkerArtifacts requires shim and wasm", () => {
       }),
     /Worker build missing/,
   );
+});
+
+test("zoneLookupArgs filters by zone name for getZone", () => {
+  assert.deepEqual(zoneLookupArgs("mzworthington.co.uk"), {
+    filter: { name: "mzworthington.co.uk" },
+  });
 });

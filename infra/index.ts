@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
 
-import { resolveWorkerArtifacts } from "./workerArtifacts.ts";
+import { resolveWorkerArtifacts } from "./workerArtifacts.js";
+import { zoneLookupArgs } from "./zoneLookup.js";
 
 const config = new pulumi.Config();
 const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
@@ -31,15 +32,15 @@ const artifacts = resolveWorkerArtifacts({
   wasmPath: path.join(workerBuildDir, "index_bg.wasm"),
 });
 
-const zone = cloudflare.getZoneOutput({ name: zoneName });
+const zone = cloudflare.getZoneOutput(zoneLookupArgs(zoneName));
 
 const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
   accountId,
   scriptName: workerName,
   content: artifacts.shimContent,
   mainModule: "index.js",
+  contentType: "application/javascript+module",
   compatibilityDate: "2026-11-01",
-  modules: true,
   files: {
     "index_bg.wasm": {
       contentBase64: artifacts.wasmBytes.toString("base64"),
@@ -61,6 +62,7 @@ const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
 const workerDomain = new cloudflare.WorkersCustomDomain("thameslink-ticker-domain", {
   accountId,
   zoneId: zone.zoneId,
+  zoneName,
   hostname,
   service: workerScript.scriptName,
 });
