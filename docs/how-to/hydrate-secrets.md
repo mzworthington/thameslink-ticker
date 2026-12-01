@@ -9,12 +9,12 @@ Use Bitwarden Secrets Manager so credentials never land in git.
 
 ## Steps
 
-1. Confirm the consumer for each name:
+1. Confirm the consumer for each name (how to obtain values: [Obtain third-party API credentials](./obtain-third-party-keys.md)):
 
    | Name | Consumer |
    | --- | --- |
    | `THAMESLINK_TICKER_API_KEY` or `THAMESLINK_THAMESLINK_TICKER_API_KEY` | Worker secret and Pico build |
-   | `RTT_USER` / `RTT_PASS` | Worker → Realtime Trains (when live adapters land) |
+   | `RTT_TOKEN` | Worker → Realtime Trains NG API (when live adapters land) |
    | `WIFI_SSID` / `WIFI_PASSWORD` | Pico build |
    | `CLOUDFLARE_API_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |
    | `PULUMI_ACCESS_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |

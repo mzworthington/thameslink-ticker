@@ -49,7 +49,7 @@ C4Container
   Rel(worker, rtt, "Departures", "HTTPS")
   Rel(worker, meteo, "Forecast", "HTTPS")
   Rel(infra, worker, "Deploys Wasm + bindings")
-  Rel(bws, worker, "THAMESLINK_TICKER_API_KEY, RTT_*")
+  Rel(bws, worker, "THAMESLINK_TICKER_API_KEY, RTT_TOKEN")
   Rel(bws, pico, "THAMESLINK_TICKER_API_KEY, WIFI_* at build")
 ```
 

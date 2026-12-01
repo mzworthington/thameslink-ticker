@@ -179,7 +179,7 @@ Never commit secrets or `.env` with credentials. Hydrate via Bitwarden Secrets M
 |--------|----------|---------|
 | `CLOUDFLARE_API_TOKEN` | Pulumi / CI | Provider auth |
 | `PULUMI_ACCESS_TOKEN` | Pulumi / CI | State backend |
-| `RTT_USER` / `RTT_PASS` | Worker secrets | `api.rtt.io` Basic auth |
+| `RTT_TOKEN` | Worker secrets | Realtime Trains NG Bearer token ([api-portal.rtt.io](https://api-portal.rtt.io/); legacy Basic `api.rtt.io` closed) |
 | `THAMESLINK_TICKER_API_KEY` | Worker secret **and** pico `env!` at build | Bearer shared secret |
 | `WIFI_SSID` / `WIFI_PASSWORD` | pico build env | Local Wi-Fi |
 

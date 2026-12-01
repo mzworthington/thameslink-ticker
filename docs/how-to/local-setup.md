@@ -59,7 +59,7 @@ Optional after the core install:
    wk init --hook
    ```
 
-7. (Optional) Hydrate secrets only when a command needs them—never write values into the tree. See [Hydrate secrets with Bitwarden](./hydrate-secrets.md).
+7. (Optional) Request or generate credentials before live adapters or deploy—see [Obtain third-party API credentials](./obtain-third-party-keys.md). Hydrate with Bitwarden only when a command needs them—never write values into the tree ([Hydrate secrets with Bitwarden](./hydrate-secrets.md)).
 
 ## Check
 
