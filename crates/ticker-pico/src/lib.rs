@@ -3,6 +3,7 @@
 
 mod diagnostic;
 mod display;
+mod font;
 mod mailbox;
 mod poll;
 

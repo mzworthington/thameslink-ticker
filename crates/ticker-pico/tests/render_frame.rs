@@ -12,7 +12,7 @@ fn blank_state_keeps_every_pixel_black() {
 }
 
 #[test]
-fn minor_border_paints_outer_amber_ring() {
+fn minor_border_paints_outer_amber_ring_and_train_glyphs() {
     let state = DisplayState::from_payload(&TickerPayload {
         active: true,
         train: TrainInfo {
@@ -26,12 +26,22 @@ fn minor_border_paints_outer_amber_ring() {
     assert_eq!(frame[0][0], Rgb8::AMBER);
     assert_eq!(frame[0][FRAME_WIDTH - 1], Rgb8::AMBER);
     assert_eq!(frame[FRAME_HEIGHT - 1][0], Rgb8::AMBER);
-    // Interior just inside 1px border stays black until glyph painting lands.
     assert_eq!(frame[1][1], Rgb8::BLACK);
+
+    let line1_lit = frame[4..11]
+        .iter()
+        .flat_map(|row| row[3..63].iter())
+        .any(|&px| px == Rgb8::AMBER);
+    let line2_lit = frame[12..19]
+        .iter()
+        .flat_map(|row| row[3..63].iter())
+        .any(|&px| px == Rgb8::WHITE);
+    assert!(line1_lit, "expected amber glyphs on line1");
+    assert!(line2_lit, "expected white glyphs on line2");
 }
 
 #[test]
-fn weather_only_paints_bottom_strip_without_train_border() {
+fn weather_only_paints_rain_icon_and_time_without_train_border() {
     let state = DisplayState::from_payload(&TickerPayload {
         active: true,
         train: TrainInfo::clear(TrainSeverity::Ok),
@@ -42,5 +52,34 @@ fn weather_only_paints_bottom_strip_without_train_border() {
     });
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::BLACK);
-    assert_eq!(frame[21][2], Rgb8::DODGER_BLUE);
+    // Rain cloud (x=6, y=21) and raindrop (x=5, y=26) in 8x8 icon at (4, 21).
+    assert_eq!(frame[21][6], Rgb8::CLOUD);
+    assert_eq!(frame[26][5], Rgb8::DODGER_BLUE);
+
+    let text_lit = frame[22..29]
+        .iter()
+        .flat_map(|row| row[14..44].iter())
+        .any(|&px| px == Rgb8::DODGER_BLUE);
+    assert!(text_lit, "expected DodgerBlue weather label beside icon");
+}
+
+#[test]
+fn disrupted_with_frost_paints_crimson_border_and_frost_icon() {
+    let state = DisplayState::from_payload(&TickerPayload {
+        active: true,
+        train: TrainInfo {
+            status: TrainSeverity::Disrupted,
+            line1: DisplayLine::from_truncated("07:42 CANC"),
+            line2: DisplayLine::from_truncated("NEXT 07:58"),
+        },
+        weather: WeatherInfo {
+            alert: true,
+            summary: DisplayLine::from_truncated("1C FROST"),
+        },
+    });
+    let frame = render_frame(&state);
+    assert_eq!(frame[0][0], Rgb8::CRIMSON);
+    assert_eq!(frame[1][1], Rgb8::CRIMSON);
+    assert_eq!(frame[21][7], Rgb8::WHITE);
+    assert_eq!(frame[22][5], Rgb8::CYAN);
 }

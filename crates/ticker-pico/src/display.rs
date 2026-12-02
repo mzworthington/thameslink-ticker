@@ -1,4 +1,8 @@
 //! Map wire payloads onto doorway display intent (blank vs alert).
+use crate::font::{
+    detect_weather_icon, glyph_5x7, weather_label_for_icon, WeatherIcon, FROST_ICON_8X8,
+    RAIN_ICON_8X8,
+};
 use ticker_protocol::{DisplayLine, TickerPayload, TrainSeverity};
 
 /// RGB888 pixel.
@@ -25,6 +29,21 @@ impl Rgb8 {
         r: 30,
         g: 144,
         b: 255,
+    };
+    pub const CLOUD: Self = Self {
+        r: 195,
+        g: 210,
+        b: 230,
+    };
+    pub const CYAN: Self = Self {
+        r: 120,
+        g: 220,
+        b: 255,
+    };
+    pub const WHITE: Self = Self {
+        r: 242,
+        g: 244,
+        b: 248,
     };
 }
 
@@ -118,43 +137,91 @@ pub const FRAME_WIDTH: usize = 64;
 pub const FRAME_HEIGHT: usize = 32;
 /// Weather cue band top (inclusive), matching PLAN visual map `y≈21..29`.
 const WEATHER_BAND_TOP: usize = 21;
-/// Weather cue band bottom (exclusive).
-const WEATHER_BAND_BOTTOM: usize = 30;
 
 /// Host-testable framebuffer for the 64×32 doorway panel.
 pub type FrameBuffer = [[Rgb8; FRAME_WIDTH]; FRAME_HEIGHT];
 
-/// Paint border and weather band (glyph text lands with HUB75 PIO bring-up).
+/// Paint border, train lines, and weather icon/text onto the 64×32 framebuffer.
 #[must_use]
 pub fn render_frame(state: &DisplayState) -> FrameBuffer {
     let mut frame = [[Rgb8::BLACK; FRAME_WIDTH]; FRAME_HEIGHT];
 
     if let Some(border) = state.border {
         let width = usize::from(border.width_px);
-        for y in 0..FRAME_HEIGHT {
-            for x in 0..FRAME_WIDTH {
+        for (y, row) in frame.iter_mut().enumerate() {
+            for (x, pixel) in row.iter_mut().enumerate() {
                 let on_edge = x < width
                     || y < width
                     || x >= FRAME_WIDTH.saturating_sub(width)
                     || y >= FRAME_HEIGHT.saturating_sub(width);
                 if on_edge {
-                    if let Some(pixel) = frame.get_mut(y).and_then(|row| row.get_mut(x)) {
-                        *pixel = border.color;
-                    }
+                    *pixel = border.color;
                 }
             }
         }
     }
 
-    if state.weather_summary.is_some() {
-        for y in WEATHER_BAND_TOP..WEATHER_BAND_BOTTOM {
-            for x in 2..FRAME_WIDTH.saturating_sub(2) {
-                if let Some(pixel) = frame.get_mut(y).and_then(|row| row.get_mut(x)) {
-                    *pixel = Rgb8::DODGER_BLUE;
-                }
-            }
+    let line1_color = state.border.map_or(Rgb8::WHITE, |b| b.color);
+    draw_text(&mut frame, state.line1.as_str(), 3, 4, line1_color);
+    draw_text(&mut frame, state.line2.as_str(), 3, 12, Rgb8::WHITE);
+
+    if let Some(summary) = &state.weather_summary {
+        let raw = summary.as_str();
+        if let Some(icon) = detect_weather_icon(raw) {
+            draw_weather_icon(&mut frame, icon, 4, WEATHER_BAND_TOP);
+            draw_text(
+                &mut frame,
+                weather_label_for_icon(raw),
+                14,
+                WEATHER_BAND_TOP + 1,
+                Rgb8::DODGER_BLUE,
+            );
+        } else {
+            draw_text(&mut frame, raw, 3, WEATHER_BAND_TOP + 1, Rgb8::DODGER_BLUE);
         }
     }
 
     frame
+}
+
+fn draw_text(frame: &mut FrameBuffer, text: &str, start_x: usize, start_y: usize, color: Rgb8) {
+    let mut cursor_x = start_x;
+    for byte in text.bytes().take(10) {
+        let glyph = glyph_5x7(byte);
+        for (col, bits) in glyph.iter().enumerate() {
+            for row in 0..7 {
+                if (bits >> row) & 1 == 1 {
+                    set_pixel(frame, cursor_x + col, start_y + row, color);
+                }
+            }
+        }
+        cursor_x = cursor_x.saturating_add(6);
+    }
+}
+
+fn draw_weather_icon(frame: &mut FrameBuffer, icon: WeatherIcon, start_x: usize, start_y: usize) {
+    let sprite = match icon {
+        WeatherIcon::Rain => RAIN_ICON_8X8,
+        WeatherIcon::Frost => FROST_ICON_8X8,
+    };
+    for (dy, row) in sprite.iter().enumerate() {
+        for (dx, &pixel_code) in row.iter().enumerate() {
+            let color = match pixel_code {
+                b'c' => match icon {
+                    WeatherIcon::Rain => Rgb8::CLOUD,
+                    WeatherIcon::Frost => Rgb8::CYAN,
+                },
+                b'b' => Rgb8::DODGER_BLUE,
+                b'w' => Rgb8::WHITE,
+                _ => continue,
+            };
+            set_pixel(frame, start_x + dx, start_y + dy, color);
+        }
+    }
+}
+
+fn set_pixel(frame: &mut FrameBuffer, x: usize, y: usize, color: Rgb8) {
+    if let Some(pixel) = frame.get_mut(y).and_then(|row| row.get_mut(x)) {
+        *pixel = color;
+    }
 }
