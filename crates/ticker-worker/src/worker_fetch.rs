@@ -10,12 +10,13 @@ use worker::{
 
 use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
-    emit_analytics_sample, is_commute_window_uk, plan_edge_get_async, rdm_departure_board_url,
-    train_info_from_rdm_result, AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan,
-    RdmError, UkCivilTime, Weekday, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
-    RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    emit_analytics_sample, is_commute_window_uk, open_meteo_forecast_url, plan_edge_get_async,
+    rdm_departure_board_url, train_info_from_rdm_result, weather_info_from_meteo_result,
+    AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan, MeteoError, RdmError,
+    UkCivilTime, Weekday, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
+    RDM_DESTINATION_CRS, RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
-use ticker_protocol::{TickerPayload, WeatherInfo};
+use ticker_protocol::TickerPayload;
 
 struct WorkersAnalyticsSink {
     dataset: AnalyticsEngineDataset,
@@ -82,13 +83,19 @@ fn emit_from_env(env: &Env, sample: &AnalyticsSample<'_>) {
 }
 
 async fn fetch_live_payload(env: &Env) -> TickerPayload {
-    let raw = fetch_rdm_departure_board(env).await;
-    if let Err(err) = &raw {
+    let raw_rdm = fetch_rdm_departure_board(env).await;
+    if let Err(err) = &raw_rdm {
         console_error!("RDM fetch failed: {err:?}");
     }
-    let train = train_info_from_rdm_result(raw.as_deref().map_err(|err| *err));
-    // Open-Meteo weather adapter lands separately; keep weather quiet until wired.
-    aggregate_ticker_payload(true, train, WeatherInfo::none())
+    let train = train_info_from_rdm_result(raw_rdm.as_deref().map_err(|err| *err));
+
+    let raw_meteo = fetch_open_meteo_forecast().await;
+    if let Err(err) = &raw_meteo {
+        console_error!("Open-Meteo fetch failed: {err:?}");
+    }
+    let weather = weather_info_from_meteo_result(raw_meteo.as_deref().map_err(|err| *err));
+
+    aggregate_ticker_payload(true, train, weather)
 }
 
 async fn fetch_rdm_departure_board(env: &Env) -> std::result::Result<String, RdmError> {
@@ -129,6 +136,35 @@ async fn fetch_rdm_departure_board(env: &Env) -> std::result::Result<String, Rdm
     }
 
     response.text().await.map_err(|_| RdmError::Transport)
+}
+
+async fn fetch_open_meteo_forecast() -> std::result::Result<String, MeteoError> {
+    let headers = Headers::new();
+    headers
+        .set("Accept", "application/json")
+        .map_err(|_| MeteoError::Transport)?;
+    headers
+        .set("User-Agent", OPEN_METEO_USER_AGENT)
+        .map_err(|_| MeteoError::Transport)?;
+
+    let mut init = RequestInit::new();
+    init.with_method(Method::Get).with_headers(headers);
+
+    let url = open_meteo_forecast_url();
+    let request = Request::new_with_init(&url, &init).map_err(|_| MeteoError::Transport)?;
+    let mut response = Fetch::Request(request).send().await.map_err(|err| {
+        console_error!("Open-Meteo transport error: {err:?}");
+        MeteoError::Transport
+    })?;
+
+    let status = response.status_code();
+    if status != 200 {
+        let body = response.text().await.unwrap_or_default();
+        console_error!("Open-Meteo HTTP {status}: {body}");
+        return Err(MeteoError::HttpStatus(status));
+    }
+
+    response.text().await.map_err(|_| MeteoError::Transport)
 }
 
 fn json_cached(payload: &TickerPayload, max_age: u32) -> Result<Response> {
