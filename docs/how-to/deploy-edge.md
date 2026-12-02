@@ -36,7 +36,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://thameslink-ticker.mzworthingto
 # expect 401
 
 curl -sS -A pico-ticker/0.1 -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KEY}" \
-  "https://thameslink-ticker.mzworthington.co.uk/?force=1"
+  "https://thameslink-ticker.mzworthington.co.uk/"
 # expect JSON TickerPayload with Cache-Control max-age=60
 ```
 

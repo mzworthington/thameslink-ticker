@@ -10,34 +10,29 @@ sequenceDiagram
   participant Pico as Doorway Pico
   participant Edge as ticker-worker
   participant Auth as Bearer gate
-  participant Window as Commute window
   participant RDM as Rail Data Marketplace
   participant OM as Open-Meteo
   participant Proto as ticker-protocol
 
+  Note over Pico: Inside UK commute window (Mon-Fri 06:45-09:15)
   Pico->>Edge: GET / Authorization Bearer
   Edge->>Auth: Compare token constant-time
   alt missing or wrong token
     Auth-->>Pico: 401 WWW-Authenticate Bearer
     Note over Edge,RDM: No upstream calls
   else authorized
-    Auth->>Window: in_window or force=1?
-    alt outside window and no force
-      Window-->>Pico: 200 inactive TickerPayload Cache-Control max-age=60
-    else aggregate
-      Window->>RDM: Departures HHE→LBG (x-apikey)
-      Window->>OM: Hourly HHE and LBG
-      RDM-->>Proto: Service snapshots
-      OM-->>Proto: Hourly weather
-      Proto-->>Edge: TrainInfo + WeatherInfo
-      Edge-->>Pico: 200 TickerPayload Cache-Control max-age=60
-    end
+    Auth->>RDM: Departures HHE→LBG (x-apikey)
+    Auth->>OM: Hourly HHE and LBG
+    RDM-->>Proto: Service snapshots + calling points
+    OM-->>Proto: Hourly weather
+    Proto-->>Edge: TrainInfo + WeatherInfo + departures
+    Edge-->>Pico: 200 TickerPayload Cache-Control max-age=60
   end
 ```
 
 ## Edge plan (host-tested)
 
-`plan_edge_get` encodes the same order without building a Workers `Response`: unauthorized → inactive when quiet → otherwise call the upstream closure once.
+`plan_edge_get` encodes the edge gate without building a Workers `Response`: unauthorized → otherwise call the upstream closure once. The Pico firmware (`poll_edge_in_window`) decides whether to poll based on `is_commute_window_uk`.
 
 ## Related
 

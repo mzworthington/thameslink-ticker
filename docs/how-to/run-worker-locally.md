@@ -32,17 +32,12 @@ Serve the edge Worker on `http://localhost:8787` with Wrangler. Shell env alone 
 # 1. Unauthenticated request is rejected before any upstream call (expect 401)
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8787/
 
-# 2. Authenticated poll (active during Mon–Fri 06:45–09:15 UK, otherwise inactive)
+# 2. Authenticated poll (always returns live RDM departures + Open-Meteo weather)
 curl -sS -A pico-ticker/0.1 \
   -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KEY}" \
   http://127.0.0.1:8787/
 
-# 3. Force-poll outside the commute window (fetches live RDM departures)
-curl -sS -A pico-ticker/0.1 \
-  -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KEY}" \
-  'http://127.0.0.1:8787/?force=1'
-
-# 4. Verify the upstream RDM LDBWS departure board directly
+# 3. Verify the upstream RDM LDBWS departure board directly
 curl -sS -A thameslink-ticker/0.1 \
   -H "x-apikey: ${RAILDATA_CONSUMER_KEY}" \
   'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/HHE?numRows=10&filterCrs=LBG&filterType=to'

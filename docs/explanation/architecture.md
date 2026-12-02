@@ -35,7 +35,7 @@ C4Container
   title Thameslink Ticker — containers
   Person(commuter, "Hallway commuter")
   Container(pico, "ticker-pico", "Rust / embassy-rp", "Wi-Fi poller, button diagnostic, HUB75 render")
-  Container(worker, "ticker-worker", "Rust / workers-rs Wasm", "Bearer auth, commute gate, aggregate payload")
+  Container(worker, "ticker-worker", "Rust / workers-rs Wasm", "Bearer auth, aggregate live payload, /api docs")
   Container(protocol, "ticker-protocol", "Rust #![no_std]", "DisplayLine, severity, pure train/weather rules")
   Container(infra, "infra", "Pulumi TypeScript", "Worker script, hostname, secret bindings")
   Container_Ext(rdm, "Rail Data Marketplace")
@@ -55,7 +55,7 @@ C4Container
 
 ## Hexagonal shape
 
-Driving adapters enter through auth and the commute window. Domain rules stay free of HTTP, Wi-Fi, and PIO.
+Driving adapters enter through Bearer auth at the edge, while the Pico firmware gates its own polling to the commute window. Domain rules stay free of HTTP, Wi-Fi, and PIO.
 
 ```mermaid
 flowchart TB

@@ -35,20 +35,10 @@ paths:
         Requires a Bearer token. Unauthenticated requests return `401` before any
         upstream Rail Data Marketplace or Open-Meteo call.
 
-        Outside the weekday London commute window (`06:45–09:15`, Mon–Fri), the
-        Worker returns an inactive payload unless `force=1` is set (still authenticated).
+        Always returns live train and weather data; the Pico firmware gates its own
+        polling to the weekday London commute window (`06:45–09:15`, Mon–Fri).
       security:
         - bearerAuth: []
-      parameters:
-        - name: force
-          in: query
-          required: false
-          description: |
-            When `1`, bypasses the commute-window gate for bench testing.
-            Does not bypass authentication.
-          schema:
-            type: string
-            enum: ["1"]
       responses:
         "200":
           description: Snapshot for the matrix (active or inactive).
@@ -227,8 +217,8 @@ components:
         active:
           type: boolean
           description: |
-            False outside the commute window (unless `force=1`) or when the Worker
-            deliberately returns the inactive factory. The device stays dark when
+            True for live edge responses; false when the Pico synthesizes an
+            inactive state outside the commute window. The device stays dark when
             `active` is false, or when train is `ok` and weather.alert is false.
         train:
           $ref: "#/components/schemas/TrainInfo"

@@ -1,5 +1,7 @@
-use ticker_pico::{poll_edge, EdgeHttpClient, EdgePollError, HttpResponse};
-use ticker_protocol::{DisplayLine, TickerPayload, TrainInfo, TrainSeverity, WeatherInfo};
+use ticker_pico::{poll_edge, poll_edge_in_window, EdgeHttpClient, EdgePollError, HttpResponse};
+use ticker_protocol::{
+    DisplayLine, TickerPayload, TrainInfo, TrainSeverity, UkCivilTime, WeatherInfo, Weekday,
+};
 
 struct ScriptedClient {
     status: u16,
@@ -49,7 +51,7 @@ fn authorized_poll_decodes_ticker_payload_without_heap() {
     let payload = poll_edge(&mut client, "test-api-key", &mut buf).expect("decode");
 
     assert_eq!(client.last_authorization, "Bearer test-api-key");
-    assert_eq!(client.last_path, "/?force=1");
+    assert_eq!(client.last_path, "/");
     assert_eq!(
         payload,
         TickerPayload {
@@ -76,4 +78,45 @@ fn unauthorized_poll_returns_auth_error_without_decode() {
 
     let err = poll_edge(&mut client, "bad-key", &mut buf).expect_err("401");
     assert_eq!(err, EdgePollError::Unauthorized);
+}
+
+#[test]
+fn skips_http_outside_commute_window_and_polls_inside_or_forced() {
+    let body = br#"{"active":true,"train":{"status":"ok","line1":"","line2":""},"weather":{"alert":false,"summary":""}}"#;
+    let mut client = ScriptedClient {
+        status: 200,
+        body,
+        last_authorization: String::new(),
+        last_path: String::new(),
+    };
+    let mut buf = [0_u8; 256];
+
+    let outside = UkCivilTime {
+        weekday: Weekday::Sat,
+        hour: 8,
+        minute: 0,
+    };
+    let payload = poll_edge_in_window(&mut client, "test-api-key", outside, false, &mut buf)
+        .expect("inactive outside window");
+    assert_eq!(payload, TickerPayload::inactive());
+    assert!(
+        client.last_path.is_empty(),
+        "must not call API outside window"
+    );
+
+    let forced = poll_edge_in_window(&mut client, "test-api-key", outside, true, &mut buf)
+        .expect("forced poll");
+    assert!(forced.active);
+    assert_eq!(client.last_path, "/");
+
+    client.last_path.clear();
+    let inside = UkCivilTime {
+        weekday: Weekday::Mon,
+        hour: 7,
+        minute: 30,
+    };
+    let active = poll_edge_in_window(&mut client, "test-api-key", inside, false, &mut buf)
+        .expect("window poll");
+    assert!(active.active);
+    assert_eq!(client.last_path, "/");
 }

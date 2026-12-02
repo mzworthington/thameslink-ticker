@@ -1,6 +1,6 @@
 //! Core 0 edge poll: Bearer GET + `serde_json_core` decode (no heap).
 use heapless::String;
-use ticker_protocol::TickerPayload;
+use ticker_protocol::{should_poll_commute, TickerPayload, UkCivilTime};
 
 /// Errors from an edge poll attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,8 +37,8 @@ pub trait EdgeHttpClient {
     ) -> Result<HttpResponse<'a>, EdgePollError>;
 }
 
-/// Bench path with force so the doorway can poll outside the commute window.
-pub const EDGE_POLL_PATH: &str = "/?force=1";
+/// Always-live edge root path.
+pub const EDGE_POLL_PATH: &str = "/";
 
 const BEARER_PREFIX: &str = "Bearer ";
 const AUTH_CAPACITY: usize = 96;
@@ -72,4 +72,25 @@ pub fn poll_edge(
     serde_json_core::from_slice::<TickerPayload>(response.body)
         .map(|(payload, _)| payload)
         .map_err(|_| EdgePollError::Decode)
+}
+
+/// Poll the edge only during the UK commute window (or when `force` is set).
+///
+/// Outside the window without `force`, returns [`TickerPayload::inactive`]
+/// without performing any HTTP request.
+///
+/// # Errors
+///
+/// Propagates errors from [`poll_edge`] when a poll is executed.
+pub fn poll_edge_in_window(
+    client: &mut impl EdgeHttpClient,
+    api_key: &str,
+    now_uk: UkCivilTime,
+    force: bool,
+    body_buf: &mut [u8],
+) -> Result<TickerPayload, EdgePollError> {
+    if !should_poll_commute(now_uk, force) {
+        return Ok(TickerPayload::inactive());
+    }
+    poll_edge(client, api_key, body_buf)
 }

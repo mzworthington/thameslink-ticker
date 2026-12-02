@@ -11,7 +11,6 @@ Machine-to-machine JSON for the Pico doorway matrix. Full schema and examples li
 | Base URL | `https://thameslink-ticker.mzworthington.co.uk` |
 | Operation | `GET /` (`getTickerPayload`) |
 | Auth | `Authorization: Bearer <THAMESLINK_TICKER_API_KEY>` |
-| Force bench poll | `?force=1` (still requires Bearer) |
 | Success | `200` + `Cache-Control: public, max-age=60` + `TickerPayload` JSON |
 | Auth failure | `401` + `WWW-Authenticate: Bearer` (no upstream I/O) |
 
@@ -19,7 +18,8 @@ Machine-to-machine JSON for the Pico doorway matrix. Full schema and examples li
 
 | Field | Rules |
 | --- | --- |
-| `active` | `false` outside the commute window unless `force=1` |
+| `active` | `true` on live API responses (`false` in Pico quiet state outside commute window) |
+| `departures` | Up to 4 upcoming Thameslink services (`std`, `etd`, `platform`, `destination`, `arrival_lbg`, `duration_mins`, `cancelled`) |
 | `train.status` | `inactive` \| `ok` \| `minor` \| `disrupted` |
 | `train.line1` / `line2` | ≤ 10 characters (`DisplayLine`) |
 | `weather.alert` | `true` when rain or frost thresholds fire |

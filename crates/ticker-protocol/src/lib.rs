@@ -1,9 +1,11 @@
 //! Shared doorway ticker domain types (`#![no_std]`).
 #![no_std]
 
+mod commute;
 mod trains;
 mod weather;
 
+pub use commute::{is_commute_window_uk, should_poll_commute, UkCivilTime, Weekday};
 pub use trains::{evaluate_thameslink_services, ServiceSnapshot};
 pub use weather::{evaluate_weather_windows, HourlyWeather};
 

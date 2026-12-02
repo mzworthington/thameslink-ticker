@@ -25,7 +25,7 @@ fn poll_ready<F: Future>(future: F) -> Option<F::Output> {
 #[test]
 fn unauthorized_plan_is_401_without_body_payload() {
     let called = Cell::new(false);
-    let plan = plan_edge_get(None, "secret", false, false, || {
+    let plan = plan_edge_get(None, "secret", || {
         called.set(true);
         TickerPayload::inactive()
     });
@@ -39,26 +39,9 @@ fn unauthorized_plan_is_401_without_body_payload() {
 }
 
 #[test]
-fn outside_window_without_force_returns_inactive_cached() {
+fn authorized_plan_always_runs_upstream_and_caches() {
     let called = Cell::new(false);
-    let plan = plan_edge_get(Some("Bearer secret"), "secret", false, false, || {
-        called.set(true);
-        TickerPayload::inactive()
-    });
-    assert!(matches!(
-        &plan,
-        EdgePlan::Ok {
-            payload,
-            cache_max_age: 60
-        } if !payload.active && *payload == TickerPayload::inactive()
-    ));
-    assert!(!called.get());
-}
-
-#[test]
-fn force_runs_upstream_and_caches() {
-    let called = Cell::new(false);
-    let plan = plan_edge_get(Some("Bearer secret"), "secret", false, true, || {
+    let plan = plan_edge_get(Some("Bearer secret"), "secret", || {
         called.set(true);
         let mut payload = TickerPayload::inactive();
         payload.active = true;
@@ -75,9 +58,9 @@ fn force_runs_upstream_and_caches() {
 }
 
 #[test]
-fn async_plan_skips_upstream_when_unauthorized_or_inactive() {
+fn async_plan_skips_upstream_when_unauthorized() {
     let called = Cell::new(false);
-    let plan = poll_ready(plan_edge_get_async(None, "secret", true, true, || async {
+    let plan = poll_ready(plan_edge_get_async(None, "secret", || async {
         called.set(true);
         TickerPayload::inactive()
     }));
@@ -88,35 +71,14 @@ fn async_plan_skips_upstream_when_unauthorized_or_inactive() {
         })
     );
     assert!(!called.get());
-
-    let inactive_plan = poll_ready(plan_edge_get_async(
-        Some("Bearer secret"),
-        "secret",
-        false,
-        false,
-        || async {
-            called.set(true);
-            TickerPayload::inactive()
-        },
-    ));
-    assert!(matches!(
-        &inactive_plan,
-        Some(EdgePlan::Ok {
-            payload,
-            cache_max_age: 60
-        }) if !payload.active
-    ));
-    assert!(!called.get());
 }
 
 #[test]
-fn async_plan_awaits_upstream_when_authorized_and_forced() {
+fn async_plan_awaits_upstream_when_authorized() {
     let called = Cell::new(false);
     let plan = poll_ready(plan_edge_get_async(
         Some("Bearer secret"),
         "secret",
-        false,
-        true,
         || async {
             called.set(true);
             let mut payload = TickerPayload::inactive();

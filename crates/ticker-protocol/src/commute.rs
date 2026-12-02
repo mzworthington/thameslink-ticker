@@ -1,4 +1,4 @@
-//! Weekday London commute-window gate (pure; timezone conversion stays at the edge).
+//! Weekday London commute-window gate (`#![no_std]`).
 
 /// Days of the week in civil London time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,7 +12,7 @@ pub enum Weekday {
     Sun,
 }
 
-/// Civil clock reading already converted to Europe/London.
+/// Civil clock reading in Europe/London.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UkCivilTime {
     pub weekday: Weekday,
@@ -31,10 +31,10 @@ pub const fn is_commute_window_uk(now: UkCivilTime) -> bool {
     mins >= (6 * 60 + 45) && mins <= (9 * 60 + 15)
 }
 
-/// Decide whether to aggregate upstream feeds.
+/// Decide whether the Pico should poll the edge API.
 ///
-/// `force` bypasses the window for authenticated bench polls.
+/// `force` bypasses the window for bench testing.
 #[must_use]
-pub const fn should_aggregate(in_window: bool, force: bool) -> bool {
-    in_window || force
+pub const fn should_poll_commute(now: UkCivilTime, force: bool) -> bool {
+    force || is_commute_window_uk(now)
 }

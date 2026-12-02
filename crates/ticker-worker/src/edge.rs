@@ -1,9 +1,8 @@
-//! Pure edge request planner (auth → window → upstream).
+//! Pure edge request planner (auth → upstream).
 
 use core::future::Future;
 
 use crate::auth::authorize_bearer;
-use crate::commute::should_aggregate;
 use crate::TickerPayload;
 
 /// Planned HTTP outcome before Workers Response construction.
@@ -18,13 +17,11 @@ pub enum EdgePlan {
     },
 }
 
-/// Plan a GET `/` response from auth, commute window, and optional force.
+/// Plan a GET `/` response from Bearer auth and live upstream aggregation.
 #[must_use]
 pub fn plan_edge_get<F>(
     authorization_header: Option<&str>,
     expected_key: &str,
-    in_window: bool,
-    force: bool,
     upstream: F,
 ) -> EdgePlan
 where
@@ -33,13 +30,6 @@ where
     if !authorize_bearer(authorization_header, expected_key) {
         return EdgePlan::Unauthorized {
             www_authenticate: true,
-        };
-    }
-
-    if !should_aggregate(in_window, force) {
-        return EdgePlan::Ok {
-            payload: TickerPayload::inactive(),
-            cache_max_age: 60,
         };
     }
 
@@ -53,8 +43,6 @@ where
 pub async fn plan_edge_get_async<F, Fut>(
     authorization_header: Option<&str>,
     expected_key: &str,
-    in_window: bool,
-    force: bool,
     upstream: F,
 ) -> EdgePlan
 where
@@ -64,13 +52,6 @@ where
     if !authorize_bearer(authorization_header, expected_key) {
         return EdgePlan::Unauthorized {
             www_authenticate: true,
-        };
-    }
-
-    if !should_aggregate(in_window, force) {
-        return EdgePlan::Ok {
-            payload: TickerPayload::inactive(),
-            cache_max_age: 60,
         };
     }
 
