@@ -2,6 +2,10 @@
 
 The matrix stays black unless there is an actionable Thameslink or weather exception inside the commute experiment window.
 
+## Display mockups (64×32 HUB75)
+
+![64x32 HUB75 display mockups showing quiet, weather-only, minor delay, and disrupted with frost states](../assets/matrix-mockups.svg)
+
 ## Commute and severity flow
 
 ```mermaid
