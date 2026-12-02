@@ -39,7 +39,7 @@ fn ignores_delayed_southern_when_thameslink_is_on_time() {
     }"#;
 
     let (info, delay) = evaluate_rdm_departure_board(body).expect("valid RDM board");
-    assert_eq!(info.status, TrainSeverity::Disrupted);
+    assert_eq!(info.status, TrainSeverity::Ok);
     assert_eq!(info.line1.as_str(), "");
     assert_eq!(delay, 0);
 }
@@ -146,7 +146,7 @@ fn handles_null_or_missing_train_services_as_ok() {
     );
 
     let (info, delay) = evaluate_rdm_departure_board("{}").expect("empty board is valid");
-    assert_eq!(info.status, TrainSeverity::Disrupted);
+    assert_eq!(info.status, TrainSeverity::Ok);
     assert_eq!(delay, 0);
 }
 
