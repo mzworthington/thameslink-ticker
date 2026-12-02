@@ -12,7 +12,7 @@ C4Context
   Person(commuter, "Hallway commuter", "Glances at the doorway matrix before leaving")
   Person(operator, "Fixture operator", "Deploys Worker, hydrates secrets, mounts hardware")
   System(ticker, "Thameslink Ticker", "Dark-by-default doorway cue for HHE→LBG Thameslink and weather")
-  System_Ext(rtt, "Realtime Trains", "Departure board JSON for HHE")
+  System_Ext(rdm, "Rail Data Marketplace", "LDBWS departure board JSON for HHE→LBG")
   System_Ext(meteo, "Open-Meteo", "Hourly forecast near HHE and LBG")
   System_Ext(bws, "Bitwarden Secrets Manager", "Hydrates API keys and Wi-Fi credentials")
   System_Ext(cf, "Cloudflare", "Workers, custom hostname, optional Analytics Engine")
@@ -20,7 +20,7 @@ C4Context
   Rel(commuter, ticker, "Sees lit or dark matrix")
   Rel(operator, ticker, "Deploys and diagnoses")
   Rel(operator, bws, "Stores and injects secrets")
-  Rel(ticker, rtt, "Reads TL departures", "HTTPS")
+  Rel(ticker, rdm, "Reads TL departures", "HTTPS")
   Rel(ticker, meteo, "Reads rain and frost cues", "HTTPS")
   Rel(ticker, cf, "Runs on Workers + DNS")
   Rel(ticker, bws, "Consumes hydrated env at build/deploy")
@@ -38,7 +38,7 @@ C4Container
   Container(worker, "ticker-worker", "Rust / workers-rs Wasm", "Bearer auth, commute gate, aggregate payload")
   Container(protocol, "ticker-protocol", "Rust #![no_std]", "DisplayLine, severity, pure train/weather rules")
   Container(infra, "infra", "Pulumi TypeScript", "Worker script, hostname, secret bindings")
-  Container_Ext(rtt, "Realtime Trains")
+  Container_Ext(rdm, "Rail Data Marketplace")
   Container_Ext(meteo, "Open-Meteo")
   Container_Ext(bws, "Bitwarden SM")
 
@@ -46,10 +46,10 @@ C4Container
   Rel(pico, worker, "GET / with Bearer", "HTTPS JSON")
   Rel(worker, protocol, "Uses shared types and evaluators")
   Rel(pico, protocol, "Decodes TickerPayload")
-  Rel(worker, rtt, "Departures", "HTTPS")
+  Rel(worker, rdm, "Departures", "HTTPS")
   Rel(worker, meteo, "Forecast", "HTTPS")
   Rel(infra, worker, "Deploys Wasm + bindings")
-  Rel(bws, worker, "THAMESLINK_TICKER_API_KEY, RTT_TOKEN")
+  Rel(bws, worker, "THAMESLINK_TICKER_API_KEY, RAILDATA_CONSUMER_KEY")
   Rel(bws, pico, "THAMESLINK_TICKER_API_KEY, WIFI_* at build")
 ```
 
@@ -78,7 +78,7 @@ flowchart TB
   end
 
   subgraph driven [Driven adapters]
-    RTT["Realtime Trains JSON"]
+    RDM["Rail Data Marketplace LDBWS JSON"]
     OM["Open-Meteo forecast"]
     AE["Analytics Engine"]
     HUB75["PIO HUB75"]
@@ -86,7 +86,7 @@ flowchart TB
 
   HTTP --> AUTH --> WINDOW --> AGG
   AGG --> CLS
-  AGG --> RTT
+  AGG --> RDM
   AGG --> OM
   AGG --> AE
   AGG --> NT

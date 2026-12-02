@@ -11,7 +11,7 @@ sequenceDiagram
   participant Edge as ticker-worker
   participant Auth as Bearer gate
   participant Window as Commute window
-  participant RTT as Realtime Trains
+  participant RDM as Rail Data Marketplace
   participant OM as Open-Meteo
   participant Proto as ticker-protocol
 
@@ -19,15 +19,15 @@ sequenceDiagram
   Edge->>Auth: Compare token constant-time
   alt missing or wrong token
     Auth-->>Pico: 401 WWW-Authenticate Bearer
-    Note over Edge,RTT: No upstream calls
+    Note over Edge,RDM: No upstream calls
   else authorized
     Auth->>Window: in_window or force=1?
     alt outside window and no force
       Window-->>Pico: 200 inactive TickerPayload Cache-Control max-age=60
     else aggregate
-      Window->>RTT: Departures HHE
+      Window->>RDM: Departures HHE→LBG (x-apikey)
       Window->>OM: Hourly HHE and LBG
-      RTT-->>Proto: Service snapshots
+      RDM-->>Proto: Service snapshots
       OM-->>Proto: Hourly weather
       Proto-->>Edge: TrainInfo + WeatherInfo
       Edge-->>Pico: 200 TickerPayload Cache-Control max-age=60

@@ -8,7 +8,7 @@ info:
     Dark-by-default product rules live in the domain catalog; this contract is the
     published language at the Worker edge.
 
-    Secrets (`THAMESLINK_TICKER_API_KEY`, Realtime Trains credentials) are never part of this
+    Secrets (`THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`) are never part of this
     document. Hydrate them via Bitwarden Secrets Manager (`bws`).
   contact:
     name: Matthew Z Worthington
@@ -31,7 +31,7 @@ paths:
       summary: Fetch the current doorway ticker payload
       description: |
         Requires a Bearer token. Unauthenticated requests return `401` before any
-        upstream Realtime Trains or Open-Meteo call.
+        upstream Rail Data Marketplace or Open-Meteo call.
 
         Outside the weekday London commute window (`06:45–09:15`, Mon–Fri), the
         Worker returns an inactive payload unless `force=1` is set (still authenticated).
@@ -144,7 +144,7 @@ components:
       bearerFormat: opaque
       description: |
         Shared secret `THAMESLINK_TICKER_API_KEY`. Compare in constant time.
-        Reject before any Realtime Trains or Open-Meteo I/O.
+        Reject before any Rail Data Marketplace or Open-Meteo I/O.
 
   schemas:
     DisplayLine:

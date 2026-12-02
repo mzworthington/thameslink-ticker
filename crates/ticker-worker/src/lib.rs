@@ -1,10 +1,11 @@
-//! Edge Worker delivery adapter (stubs until workers-rs fetch path lands).
+//! Edge Worker delivery adapter.
 
 mod aggregate;
 mod analytics;
 mod auth;
 mod commute;
 mod edge;
+mod rdm;
 
 pub use aggregate::{aggregate_ticker_payload, feed_error_train};
 pub use analytics::{
@@ -13,7 +14,12 @@ pub use analytics::{
 };
 pub use auth::{authorize_bearer, handle_authenticated_poll, AuthOutcome};
 pub use commute::{is_commute_window_uk, should_aggregate, UkCivilTime, Weekday};
-pub use edge::{plan_edge_get, EdgePlan};
+pub use edge::{plan_edge_get, plan_edge_get_async, EdgePlan};
+pub use rdm::{
+    evaluate_rdm_departure_board, parse_rdm_departure_board, rdm_departure_board_url,
+    train_info_from_rdm_result, RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
+    RDM_DESTINATION_CRS, RDM_LDBWS_BASE_URL, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+};
 pub use ticker_protocol::TickerPayload;
 
 #[cfg(target_arch = "wasm32")]

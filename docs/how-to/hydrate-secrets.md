@@ -14,7 +14,8 @@ Use Bitwarden Secrets Manager so credentials never land in git.
    | Name | Consumer |
    | --- | --- |
    | `THAMESLINK_TICKER_API_KEY` or `THAMESLINK_THAMESLINK_TICKER_API_KEY` | Worker secret and Pico build |
-   | `RTT_TOKEN` | Worker → Realtime Trains NG API (when live adapters land) |
+   | `RAILDATA_CONSUMER_KEY` or `THAMESLINK_RAILDATA_CONSUMER_KEY` | Worker → Rail Data Marketplace LDBWS (`x-apikey`) |
+   | `RAILDATA_CONSUMER_SECRET` | RDM Consumer Secret (stored alongside Consumer Key) |
    | `WIFI_SSID` / `WIFI_PASSWORD` | Pico build |
    | `CLOUDFLARE_API_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |
    | `PULUMI_ACCESS_TOKEN` | Pulumi local / CI (CI uses GitHub secret) |

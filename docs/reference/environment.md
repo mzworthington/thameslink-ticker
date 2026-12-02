@@ -6,7 +6,9 @@ Names only. Never commit values. Local: hydrate with Bitwarden (`bws run`) or ex
 | --- | --- | --- |
 | `THAMESLINK_TICKER_API_KEY` | Worker, Pico, Pulumi / CI | Shared Bearer secret (Worker binding name); you generate it |
 | `THAMESLINK_THAMESLINK_TICKER_API_KEY` | Pulumi local alias | Accepted when `THAMESLINK_TICKER_API_KEY` is unset |
-| `RTT_TOKEN` | Worker (when live adapters land) | Realtime Trains NG Bearer token from [api-portal.rtt.io](https://api-portal.rtt.io/) |
+| `RAILDATA_CONSUMER_KEY` | Worker, Pulumi / CI | Rail Data Marketplace LDBWS Consumer Key sent as `x-apikey` to `api1.raildata.org.uk` |
+| `THAMESLINK_RAILDATA_CONSUMER_KEY` | Pulumi local alias | Accepted when `RAILDATA_CONSUMER_KEY` is unset |
+| `RAILDATA_CONSUMER_SECRET` | RDM account | Issued alongside `RAILDATA_CONSUMER_KEY`; not sent for LDBWS `x-apikey` auth |
 | `WIFI_SSID` | Pico | Local Wi-Fi SSID at firmware build |
 | `WIFI_PASSWORD` | Pico | Local Wi-Fi password at firmware build |
 | `CLOUDFLARE_API_TOKEN` | Pulumi / CI | Cloudflare provider |

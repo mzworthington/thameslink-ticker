@@ -17,6 +17,9 @@ const workerName = config.get("workerName") ?? "thameslink-ticker";
 const tickerApiKey = pulumi.secret(
   resolveSecret(process.env, "THAMESLINK_TICKER_API_KEY", ["THAMESLINK_THAMESLINK_TICKER_API_KEY"]),
 );
+const raildataConsumerKey = pulumi.secret(
+  resolveSecret(process.env, "RAILDATA_CONSUMER_KEY", ["THAMESLINK_RAILDATA_CONSUMER_KEY"]),
+);
 
 const workerBuildDir = path.resolve(process.cwd(), "../crates/ticker-worker/build");
 const artifacts = resolveWorkerArtifacts({
@@ -41,6 +44,7 @@ const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
   },
   bindings: [
     { name: "THAMESLINK_TICKER_API_KEY", type: "secret_text", text: tickerApiKey },
+    { name: "RAILDATA_CONSUMER_KEY", type: "secret_text", text: raildataConsumerKey },
     {
       name: "ANALYTICS",
       type: "analytics_engine",

@@ -5,7 +5,7 @@ compatibility_date = "2026-11-01"
 # Local: values come from `.dev.vars` or process.env (see mise run worker-dev).
 # Prod: Pulumi sets the same binding name on the WorkersScript.
 [secrets]
-required = ["THAMESLINK_TICKER_API_KEY"]
+required = ["THAMESLINK_TICKER_API_KEY", "RAILDATA_CONSUMER_KEY"]
 
 [build]
 command = "cargo install -q worker-build && worker-build --release"

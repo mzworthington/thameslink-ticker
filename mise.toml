@@ -38,13 +38,16 @@ description = "Build ticker-worker Wasm artefacts under crates/ticker-worker/bui
 run = "cd crates/ticker-worker && worker-build --release"
 
 [tasks.worker-dev]
-description = "Map THAMESLINK_TICKER_API_KEY into .dev.vars and run wrangler dev"
+description = "Map THAMESLINK_TICKER_API_KEY and RAILDATA_CONSUMER_KEY into .dev.vars and run wrangler dev"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
 : "${THAMESLINK_TICKER_API_KEY:?export THAMESLINK_TICKER_API_KEY (set-secrets / bws run)}"
+: "${RAILDATA_CONSUMER_KEY:?export RAILDATA_CONSUMER_KEY (set-secrets / bws run)}"
 # Wrangler local secrets come from .dev.vars — shell env alone is not a Worker binding.
-printf 'THAMESLINK_TICKER_API_KEY=%s\n' "$THAMESLINK_TICKER_API_KEY" > crates/ticker-worker/.dev.vars
+printf 'THAMESLINK_TICKER_API_KEY=%s\nRAILDATA_CONSUMER_KEY=%s\n' \
+  "$THAMESLINK_TICKER_API_KEY" \
+  "$RAILDATA_CONSUMER_KEY" > crates/ticker-worker/.dev.vars
 cd crates/ticker-worker && wrangler dev
 """
 

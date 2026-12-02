@@ -17,6 +17,8 @@ pub struct ServiceSnapshot<'a> {
     pub realtime_departure: Option<&'a str>,
     /// True when the service is cancelled.
     pub cancelled: bool,
+    /// True when the feed reports an unquantified delay (e.g. LDBWS `etd: "Delayed"`).
+    pub delayed: bool,
 }
 
 /// Evaluate up to the next four Thameslink services.
@@ -35,7 +37,7 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
 
     for svc in tl {
         let delay = compute_delay_mins(svc.booked_departure, svc.realtime_departure);
-        let severity = classify_service(svc.cancelled, delay);
+        let severity = classify_service(svc.cancelled, svc.delayed, delay);
 
         if severity != TrainSeverity::Ok && flagged.is_none() {
             flagged = Some((svc, severity, delay));
@@ -58,7 +60,7 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
     } else if let Some(d) = delay {
         let _ = write!(line1, "{} +{}m", hhmm.as_str(), d);
     } else {
-        let _ = write!(line1, "{} DELAY", hhmm.as_str());
+        let _ = write!(line1, "{} DLY", hhmm.as_str());
     }
 
     let mut line2 = DisplayLine::empty();
@@ -78,13 +80,18 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
     )
 }
 
-const fn classify_service(cancelled: bool, delay_mins: Option<u32>) -> TrainSeverity {
+const fn classify_service(
+    cancelled: bool,
+    delayed: bool,
+    delay_mins: Option<u32>,
+) -> TrainSeverity {
     if cancelled {
         return TrainSeverity::Disrupted;
     }
     match delay_mins {
         Some(d) if d >= 15 => TrainSeverity::Disrupted,
         Some(d) if d >= 5 => TrainSeverity::Minor,
+        None if delayed => TrainSeverity::Minor,
         _ => TrainSeverity::Ok,
     }
 }

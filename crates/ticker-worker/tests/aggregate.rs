@@ -12,12 +12,14 @@ fn aggregates_minor_delay_and_rain_into_active_payload() {
             booked_departure: "0742",
             realtime_departure: Some("0754"),
             cancelled: false,
+            delayed: false,
         },
         ServiceSnapshot {
             atoc_code: "TL",
             booked_departure: "0757",
             realtime_departure: Some("0757"),
             cancelled: false,
+            delayed: false,
         },
     ];
     let (train, _) = evaluate_thameslink_services(&services);

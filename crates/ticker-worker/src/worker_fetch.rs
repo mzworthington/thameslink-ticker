@@ -1,15 +1,21 @@
 //! Cloudflare Workers fetch adapter (`wasm32` only).
+#![allow(clippy::future_not_send)]
 
 use chrono::{Datelike, Timelike, Weekday as ChronoWeekday};
 use chrono_tz::Europe::London;
-use worker::*;
+use worker::{
+    console_error, event, AnalyticsEngineDataPointBuilder, AnalyticsEngineDataset, Context, Env,
+    Fetch, Headers, Method, Request, RequestInit, Response, Result,
+};
 
 use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
-    emit_analytics_sample, is_commute_window_uk, plan_edge_get, AnalyticsSample, AnalyticsSink,
-    AnalyticsWriteError, EdgePlan, UkCivilTime, Weekday,
+    emit_analytics_sample, is_commute_window_uk, plan_edge_get_async, rdm_departure_board_url,
+    train_info_from_rdm_result, AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan,
+    RdmError, UkCivilTime, Weekday, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
+    RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
-use ticker_protocol::{TickerPayload, TrainInfo, TrainSeverity, WeatherInfo};
+use ticker_protocol::{TickerPayload, WeatherInfo};
 
 struct WorkersAnalyticsSink {
     dataset: AnalyticsEngineDataset,
@@ -39,13 +45,14 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .any(|(k, v)| k == "force" && v == "1");
     let in_window = is_commute_window_uk(uk_now(chrono::Utc::now()));
 
-    let plan = plan_edge_get(
+    let plan = plan_edge_get_async(
         authorization.as_deref(),
         &expected_key,
         in_window,
         force,
-        || live_or_placeholder_payload(),
-    );
+        || fetch_live_payload(&env),
+    )
+    .await;
 
     match plan {
         EdgePlan::Unauthorized { www_authenticate } => {
@@ -74,13 +81,54 @@ fn emit_from_env(env: &Env, sample: &AnalyticsSample<'_>) {
     let _ = emit_analytics_sample(&mut sink, sample);
 }
 
-fn live_or_placeholder_payload() -> TickerPayload {
-    // RTT / Open-Meteo adapters land next; dark-when-ok placeholder keeps the matrix quiet.
-    aggregate_ticker_payload(
-        true,
-        TrainInfo::clear(TrainSeverity::Ok),
-        WeatherInfo::none(),
-    )
+async fn fetch_live_payload(env: &Env) -> TickerPayload {
+    let raw = fetch_rdm_departure_board(env).await;
+    if let Err(err) = &raw {
+        console_error!("RDM fetch failed: {err:?}");
+    }
+    let train = train_info_from_rdm_result(raw.as_deref().map_err(|err| *err));
+    // Open-Meteo weather adapter lands separately; keep weather quiet until wired.
+    aggregate_ticker_payload(true, train, WeatherInfo::none())
+}
+
+async fn fetch_rdm_departure_board(env: &Env) -> std::result::Result<String, RdmError> {
+    let token = env
+        .secret("RAILDATA_CONSUMER_KEY")
+        .map(|secret| secret.to_string())
+        .map_err(|_| RdmError::MissingToken)?;
+    if token.trim().is_empty() {
+        return Err(RdmError::MissingToken);
+    }
+
+    let headers = Headers::new();
+    headers
+        .set(RDM_API_KEY_HEADER, token.trim())
+        .map_err(|_| RdmError::Transport)?;
+    headers
+        .set("Accept", "application/json")
+        .map_err(|_| RdmError::Transport)?;
+    headers
+        .set("User-Agent", RDM_USER_AGENT)
+        .map_err(|_| RdmError::Transport)?;
+
+    let mut init = RequestInit::new();
+    init.with_method(Method::Get).with_headers(headers);
+
+    let url = rdm_departure_board_url(RDM_ORIGIN_CRS, RDM_DESTINATION_CRS, RDM_DEFAULT_NUM_ROWS);
+    let request = Request::new_with_init(&url, &init).map_err(|_| RdmError::Transport)?;
+    let mut response = Fetch::Request(request).send().await.map_err(|err| {
+        console_error!("RDM transport error: {err:?}");
+        RdmError::Transport
+    })?;
+
+    let status = response.status_code();
+    if status != 200 {
+        let body = response.text().await.unwrap_or_default();
+        console_error!("RDM HTTP {status}: {body}");
+        return Err(RdmError::HttpStatus(status));
+    }
+
+    response.text().await.map_err(|_| RdmError::Transport)
 }
 
 fn json_cached(payload: &TickerPayload, max_age: u32) -> Result<Response> {

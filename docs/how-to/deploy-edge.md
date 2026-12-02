@@ -5,9 +5,9 @@ Publish the Wasm Worker and custom hostname with Pulumi.
 ## Prerequisites
 
 - Wasm build outputs under `crates/ticker-worker/build/` (`worker-build --release`)
-- Env (or GitHub Actions secrets): `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`
+- Env (or GitHub Actions secrets): `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`
 - Account/zone/hostname live in `infra/Pulumi.prod.yaml` (not secrets)
-- Analytics Engine dataset binding `ANALYTICS` → `thameslink_ticker_events` (Pulumi Worker binding)
+- Analytics Engine enabled once in the Cloudflare Dashboard for the account (`ANALYTICS` → `thameslink_ticker_events` Pulumi Worker binding)
 
 ## Steps
 
@@ -40,4 +40,4 @@ curl -sS -A pico-ticker/0.1 -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KE
 # expect JSON TickerPayload with Cache-Control max-age=60
 ```
 
-CI: `.github/workflows/deploy.yml` on `main` (Environment `pulumi-prod`; repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`).
+CI: `.github/workflows/deploy.yml` on `main` (Environment `pulumi-prod`; repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`).
