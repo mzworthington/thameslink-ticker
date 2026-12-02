@@ -2,8 +2,6 @@
 
 The Worker talks to **Rail Data Marketplace (RDM)** LDBWS JSON for departures and **Open-Meteo** for weather. Only RDM issues a credential you must store. Everything else you either generate yourself or skip.
 
-Never commit values. Put them in Bitwarden (`bws`) or GitHub Actions secrets; see [Hydrate secrets with Bitwarden](./hydrate-secrets.md) and [Environment variables](../reference/environment.md).
-
 ## Rail Data Marketplace (required for live train data)
 
 The Worker queries the National Rail **Live Departure Board** JSON endpoint (`1010-live-departure-board-dep1_2`) at `https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/HHE?numRows=10&filterCrs=LBG&filterType=to`.

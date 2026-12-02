@@ -13,9 +13,9 @@ const zoneName = config.get("zoneName") ?? "mzworthington.co.uk";
 const hostname = config.get("hostname") ?? "thameslink-ticker.mzworthington.co.uk";
 const workerName = config.get("workerName") ?? "thameslink-ticker";
 
-// Worker binding stays `THAMESLINK_TICKER_API_KEY`; CI/local may also supply `THAMESLINK_THAMESLINK_TICKER_API_KEY`.
+// Worker binding stays `THAMESLINK_TICKER_API_KEY`; CI/local may also supply `THAMESLINK_TICKER_API_KEY`.
 const tickerApiKey = pulumi.secret(
-  resolveSecret(process.env, "THAMESLINK_TICKER_API_KEY", ["THAMESLINK_THAMESLINK_TICKER_API_KEY"]),
+  resolveSecret(process.env, "THAMESLINK_TICKER_API_KEY", ["THAMESLINK_TICKER_API_KEY"]),
 );
 const raildataConsumerKey = pulumi.secret(
   resolveSecret(process.env, "RAILDATA_CONSUMER_KEY", ["THAMESLINK_RAILDATA_CONSUMER_KEY"]),
