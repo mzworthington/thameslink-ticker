@@ -4,6 +4,7 @@ mod aggregate;
 mod analytics;
 mod auth;
 mod commute;
+mod docs_route;
 mod edge;
 mod meteo;
 mod rdm;
@@ -15,6 +16,7 @@ pub use analytics::{
 };
 pub use auth::{authorize_bearer, handle_authenticated_poll, AuthOutcome};
 pub use commute::{is_commute_window_uk, should_aggregate, UkCivilTime, Weekday};
+pub use docs_route::{match_docs_route, DocsResponse, OPENAPI_SPEC_YAML, SWAGGER_UI_HTML};
 pub use edge::{plan_edge_get, plan_edge_get_async, EdgePlan};
 pub use meteo::{
     evaluate_open_meteo_forecast, open_meteo_forecast_url, parse_open_meteo_forecast,

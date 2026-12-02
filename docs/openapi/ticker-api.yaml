@@ -16,6 +16,8 @@ info:
     name: UNLICENSED
 
 servers:
+  - url: /
+    description: Current host (local Wrangler or production)
   - url: https://thameslink-ticker.mzworthington.co.uk
     description: Production Cloudflare Worker
 
