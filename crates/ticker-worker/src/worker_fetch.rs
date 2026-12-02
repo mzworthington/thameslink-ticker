@@ -1,8 +1,11 @@
 //! Cloudflare Workers fetch adapter (`wasm32` only).
 #![allow(clippy::future_not_send)]
 
+use std::cell::RefCell;
+
 use chrono::{Datelike, Timelike, Weekday as ChronoWeekday};
 use chrono_tz::Europe::London;
+use serde::Serialize;
 use worker::{
     console_error, event, AnalyticsEngineDataPointBuilder, AnalyticsEngineDataset, Context, Env,
     Fetch, Headers, Method, Request, RequestInit, Response, Result,
@@ -11,12 +14,21 @@ use worker::{
 use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
     emit_analytics_sample, is_commute_window_uk, match_docs_route, open_meteo_forecast_url,
-    plan_edge_get_async, rdm_departure_board_url, train_info_from_rdm_result,
-    weather_info_from_meteo_result, AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan,
-    MeteoError, RdmError, UkCivilTime, Weekday, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER,
-    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    plan_edge_get_async, rdm_departure_board_url, train_and_departures_from_rdm_result,
+    weather_info_from_meteo_result, AnalyticsSample, AnalyticsSink, AnalyticsWriteError,
+    DepartureSummary, EdgePlan, MeteoError, RdmError, UkCivilTime, Weekday, OPEN_METEO_USER_AGENT,
+    RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES,
+    RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 use ticker_protocol::TickerPayload;
+
+#[derive(Serialize)]
+struct EdgeTickerResponse {
+    #[serde(flatten)]
+    ticker: TickerPayload,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    departures: Vec<DepartureSummary>,
+}
 
 struct WorkersAnalyticsSink {
     dataset: AnalyticsEngineDataset,
@@ -54,12 +66,17 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         .any(|(k, v)| k == "force" && v == "1");
     let in_window = is_commute_window_uk(uk_now(chrono::Utc::now()));
 
+    let departures_slot = RefCell::new(Vec::new());
     let plan = plan_edge_get_async(
         authorization.as_deref(),
         &expected_key,
         in_window,
         force,
-        || fetch_live_payload(&env),
+        || async {
+            let (ticker, departures) = fetch_live_payload(&env).await;
+            *departures_slot.borrow_mut() = departures;
+            ticker
+        },
     )
     .await;
 
@@ -77,7 +94,11 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             cache_max_age,
         } => {
             emit_from_env(&env, &analytics_sample_from_payload(&payload));
-            json_cached(&payload, cache_max_age)
+            let body = EdgeTickerResponse {
+                ticker: payload,
+                departures: departures_slot.into_inner(),
+            };
+            json_cached(&body, cache_max_age)
         }
     }
 }
@@ -90,12 +111,15 @@ fn emit_from_env(env: &Env, sample: &AnalyticsSample<'_>) {
     let _ = emit_analytics_sample(&mut sink, sample);
 }
 
-async fn fetch_live_payload(env: &Env) -> TickerPayload {
+async fn fetch_live_payload(env: &Env) -> (TickerPayload, Vec<DepartureSummary>) {
     let raw_rdm = fetch_rdm_departure_board(env).await;
     if let Err(err) = &raw_rdm {
         console_error!("RDM fetch failed: {err:?}");
     }
-    let train = train_info_from_rdm_result(raw_rdm.as_deref().map_err(|err| *err));
+    let (train, departures) = train_and_departures_from_rdm_result(
+        raw_rdm.as_deref().map_err(|err| *err),
+        RDM_MAX_DEPARTURES,
+    );
 
     let raw_meteo = fetch_open_meteo_forecast().await;
     if let Err(err) = &raw_meteo {
@@ -103,7 +127,7 @@ async fn fetch_live_payload(env: &Env) -> TickerPayload {
     }
     let weather = weather_info_from_meteo_result(raw_meteo.as_deref().map_err(|err| *err));
 
-    aggregate_ticker_payload(true, train, weather)
+    (aggregate_ticker_payload(true, train, weather), departures)
 }
 
 async fn fetch_rdm_departure_board(env: &Env) -> std::result::Result<String, RdmError> {
@@ -175,7 +199,7 @@ async fn fetch_open_meteo_forecast() -> std::result::Result<String, MeteoError> 
     response.text().await.map_err(|_| MeteoError::Transport)
 }
 
-fn json_cached(payload: &TickerPayload, max_age: u32) -> Result<Response> {
+fn json_cached<T: Serialize>(payload: &T, max_age: u32) -> Result<Response> {
     let mut resp = Response::from_json(payload)?;
     resp.headers_mut()
         .set("Cache-Control", &format!("public, max-age={max_age}"))?;

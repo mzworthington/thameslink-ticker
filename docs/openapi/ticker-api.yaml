@@ -192,6 +192,33 @@ components:
         summary:
           $ref: "#/components/schemas/DisplayLine"
 
+    DepartureSummary:
+      type: object
+      additionalProperties: false
+      required: [std, etd, cancelled]
+      properties:
+        std:
+          type: string
+          example: "10:49"
+        etd:
+          type: string
+          example: "On time"
+        platform:
+          type: string
+          example: "3"
+        destination:
+          type: string
+          example: "Bedford"
+        arrival_lbg:
+          type: string
+          example: "11:36"
+        duration_mins:
+          type: integer
+          minimum: 0
+          example: 47
+        cancelled:
+          type: boolean
+
     TickerPayload:
       type: object
       additionalProperties: false
@@ -207,3 +234,9 @@ components:
           $ref: "#/components/schemas/TrainInfo"
         weather:
           $ref: "#/components/schemas/WeatherInfo"
+        departures:
+          type: array
+          maxItems: 4
+          description: Up to 4 upcoming Thameslink departures from HHE calling at LBG.
+          items:
+            $ref: "#/components/schemas/DepartureSummary"

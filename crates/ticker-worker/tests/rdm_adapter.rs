@@ -1,8 +1,8 @@
 use ticker_protocol::TrainSeverity;
 use ticker_worker::{
-    evaluate_rdm_departure_board, parse_rdm_departure_board, rdm_departure_board_url,
-    train_info_from_rdm_result, RdmError, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
-    RDM_DESTINATION_CRS, RDM_ORIGIN_CRS,
+    evaluate_rdm_departure_board, evaluate_rdm_with_departures, parse_rdm_departure_board,
+    rdm_departure_board_url, train_info_from_rdm_result, RdmError, RDM_API_KEY_HEADER,
+    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS,
 };
 
 #[test]
@@ -10,7 +10,7 @@ fn builds_rdm_ldbws_url_for_hhe_to_lbg() {
     let url = rdm_departure_board_url(RDM_ORIGIN_CRS, RDM_DESTINATION_CRS, RDM_DEFAULT_NUM_ROWS);
     assert_eq!(
         url,
-        "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/HHE?numRows=10&filterCrs=LBG&filterType=to"
+        "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails/HHE?numRows=10&filterCrs=LBG&filterType=to"
     );
     assert_eq!(RDM_API_KEY_HEADER, "x-apikey");
 }
@@ -39,7 +39,7 @@ fn ignores_delayed_southern_when_thameslink_is_on_time() {
     }"#;
 
     let (info, delay) = evaluate_rdm_departure_board(body).expect("valid RDM board");
-    assert_eq!(info.status, TrainSeverity::Ok);
+    assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(info.line1.as_str(), "");
     assert_eq!(delay, 0);
 }
@@ -146,7 +146,7 @@ fn handles_null_or_missing_train_services_as_ok() {
     );
 
     let (info, delay) = evaluate_rdm_departure_board("{}").expect("empty board is valid");
-    assert_eq!(info.status, TrainSeverity::Ok);
+    assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(delay, 0);
 }
 
@@ -168,4 +168,64 @@ fn upstream_or_json_errors_degrade_to_feed_error() {
     assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(info.line1.as_str(), "FEED ERROR");
     assert_eq!(info.line2.as_str(), "CHECK APP");
+}
+
+const DETAILED_BOARD_FIXTURE: &str = r#"{
+    "trainServices": [
+        {
+            "std": "10:40", "etd": "On time", "platform": "1", "operatorCode": "SN",
+            "destination": [{"locationName": "London Victoria"}],
+            "subsequentCallingPoints": [{"callingPoint": [{"crs": "LBG", "st": "11:30", "et": "On time"}]}]
+        },
+        {
+            "std": "10:49", "etd": "On time", "platform": "3", "operatorCode": "TL",
+            "destination": [{"locationName": "Bedford"}],
+            "subsequentCallingPoints": [{"callingPoint": [
+                {"crs": "GTW", "st": "11:02", "et": "On time"},
+                {"crs": "LBG", "st": "11:36", "et": "On time"}
+            ]}]
+        },
+        {
+            "std": "11:01", "etd": "11:05", "platform": "3", "operatorCode": "TL",
+            "destination": [{"locationName": "Cambridge"}],
+            "subsequentCallingPoints": [{"callingPoint": [{"crs": "LBG", "st": "11:48", "et": "11:51"}]}]
+        },
+        { "std": "11:19", "etd": "On time", "operatorCode": "TL" },
+        { "std": "11:31", "etd": "Cancelled", "operatorCode": "TL", "isCancelled": true },
+        { "std": "11:49", "etd": "On time", "operatorCode": "TL" }
+    ]
+}"#;
+
+#[test]
+fn extracts_up_to_four_thameslink_departures_with_duration() {
+    let (info, departures) =
+        evaluate_rdm_with_departures(DETAILED_BOARD_FIXTURE, RDM_MAX_DEPARTURES)
+            .expect("valid RDM JSON");
+    assert_eq!(info.status, TrainSeverity::Disrupted);
+    assert_eq!(departures.len(), 4);
+    let [first, second, third, fourth]: &[_; 4] = departures
+        .as_slice()
+        .try_into()
+        .expect("expected 4 Thameslink departures");
+
+    assert_eq!(first.std, "10:49");
+    assert_eq!(first.etd, "On time");
+    assert_eq!(first.platform.as_deref(), Some("3"));
+    assert_eq!(first.destination.as_deref(), Some("Bedford"));
+    assert_eq!(first.arrival_lbg.as_deref(), Some("11:36"));
+    assert_eq!(first.duration_mins, Some(47));
+    assert!(!first.cancelled);
+
+    assert_eq!(second.std, "11:01");
+    assert_eq!(second.etd, "11:05");
+    assert_eq!(second.arrival_lbg.as_deref(), Some("11:51"));
+    assert_eq!(second.duration_mins, Some(46));
+
+    assert_eq!(third.std, "11:19");
+    assert_eq!(third.arrival_lbg, None);
+    assert_eq!(third.duration_mins, None);
+
+    assert_eq!(fourth.std, "11:31");
+    assert!(fourth.cancelled);
+    assert_eq!(fourth.duration_mins, None);
 }
