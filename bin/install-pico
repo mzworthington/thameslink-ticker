@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-line host installer for Thameslink Ticker on Raspberry Pi Pico 2 W (RP2350).
+# Downloads the latest GitHub Release .uf2 and flashes it over USB (picotool or BOOTSEL).
+#
+#   curl -fsSL https://raw.githubusercontent.com/mzworthington/thameslink-ticker/main/bin/install-pico | bash
+#
+# With Bitwarden Secrets Manager (bws):
+#   bws run -- bash -c 'curl -fsSL https://raw.githubusercontent.com/mzworthington/thameslink-ticker/main/bin/install-pico | bash'
+
+REPO="${GITHUB_REPO:-mzworthington/thameslink-ticker}"
+API="https://api.github.com/repos/${REPO}/releases/latest"
+BOOTSEL_WAIT_SECONDS="${BOOTSEL_WAIT_SECONDS:-30}"
+
+log() {
+  printf '%s\n' "$*"
+}
+
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"
+}
+
+prompt_if_unset() {
+  local var_name="$1"
+  local prompt_text="$2"
+  local secret="${3:-0}"
+  local current="${!var_name:-}"
+
+  if [ -n "${current}" ]; then
+    return 0
+  fi
+
+  if [ ! -r /dev/tty ]; then
+    die "${var_name} is not set and no interactive terminal (/dev/tty) is available"
+  fi
+
+  if [ "${secret}" = "1" ]; then
+    printf '%s: ' "${prompt_text}" >/dev/tty
+    IFS= read -r -s current </dev/tty
+    printf '\n' >/dev/tty
+  else
+    printf '%s: ' "${prompt_text}" >/dev/tty
+    IFS= read -r current </dev/tty
+  fi
+
+  [ -n "${current}" ] || die "${var_name} cannot be empty"
+  printf -v "${var_name}" '%s' "${current}"
+  export "${var_name}"
+}
+
+resolve_uf2_url() {
+  local auth_args=()
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    auth_args=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+  fi
+
+  curl -fsSL "${auth_args[@]}" \
+    -H "Accept: application/vnd.github+json" \
+    -H "User-Agent: thameslink-ticker-install-pico" \
+    "${API}" |
+    python3 -c '
+import json, sys
+payload = json.load(sys.stdin)
+for asset in payload.get("assets") or []:
+    name = asset.get("name") or ""
+    if name.startswith("ticker-pico") and name.endswith(".uf2"):
+        print(asset["browser_download_url"])
+        raise SystemExit(0)
+raise SystemExit("no ticker-pico .uf2 asset found in latest GitHub Release")
+'
+}
+
+find_bootsel_mount() {
+  local user_name
+  user_name="$(id -un)"
+  local candidates=(
+    "/Volumes/RP2350"
+    "/Volumes/RPI-RP2"
+    "/media/${user_name}/RP2350"
+    "/media/${user_name}/RPI-RP2"
+    "/run/media/${user_name}/RP2350"
+    "/run/media/${user_name}/RPI-RP2"
+    "/mnt/RP2350"
+    "/mnt/RPI-RP2"
+  )
+  local path
+  for path in "${candidates[@]}"; do
+    if [ -d "${path}" ] && [ -w "${path}" ]; then
+      printf '%s\n' "${path}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+wait_for_bootsel_mount() {
+  local mount_dir
+  if mount_dir="$(find_bootsel_mount)"; then
+    printf '%s\n' "${mount_dir}"
+    return 0
+  fi
+
+  log "Waiting for Pico 2 W in BOOTSEL mode (hold BOOTSEL while plugging in USB)..."
+  local elapsed=0
+  while [ "${elapsed}" -lt "${BOOTSEL_WAIT_SECONDS}" ]; do
+    sleep 1
+    elapsed=$((elapsed + 1))
+    if mount_dir="$(find_bootsel_mount)"; then
+      printf '%s\n' "${mount_dir}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+main() {
+  require_cmd curl
+  require_cmd python3
+
+  prompt_if_unset "WIFI_SSID" "Wi-Fi SSID" 0
+  prompt_if_unset "WIFI_PASSWORD" "Wi-Fi password" 1
+  prompt_if_unset "THAMESLINK_TICKER_API_KEY" "THAMESLINK_TICKER_API_KEY" 1
+
+  local tmp_dir uf2_file
+  tmp_dir="$(mktemp -d)"
+  trap 'rm -rf "${tmp_dir}"' EXIT
+
+  if [ -n "${UF2_PATH:-}" ]; then
+    [ -f "${UF2_PATH}" ] || die "UF2_PATH does not exist: ${UF2_PATH}"
+    uf2_file="${UF2_PATH}"
+    log "Using local firmware image: ${uf2_file}"
+  else
+    log "Fetching latest ticker-pico release from ${REPO}..."
+    local uf2_url
+    uf2_url="$(resolve_uf2_url)"
+    uf2_file="${tmp_dir}/ticker-pico.uf2"
+    curl -fsSL -o "${uf2_file}" "${uf2_url}"
+    log "Downloaded $(basename "${uf2_url}")"
+  fi
+
+  if command -v picotool >/dev/null 2>&1; then
+    log "Flashing via picotool..."
+    picotool load -u -v -x "${uf2_file}"
+  else
+    local mount_dir
+    mount_dir="$(wait_for_bootsel_mount)" || die "Pico 2 W BOOTSEL volume not found within ${BOOTSEL_WAIT_SECONDS}s (install picotool or mount RP2350)"
+    log "Copying firmware to ${mount_dir}..."
+    cp "${uf2_file}" "${mount_dir}/ticker-pico.uf2"
+    sync
+  fi
+
+  printf '\n\033[1;32mThameslink Ticker Pico install complete.\033[0m\n'
+  printf 'Device will reboot into firmware. Credentials collected for WIFI_SSID=%s.\n' "${WIFI_SSID}"
+}
+
+main "$@"

@@ -4,13 +4,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: Cut a Pico firmware GitHub Release even if no Pico/protocol files changed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -58,3 +64,82 @@ jobs:
             echo "verify failed: ${{ needs.verify.result }}"
             exit 1
           fi
+
+  release-pico:
+    name: Release Pico firmware
+    needs: [verify]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check firmware binary and changed paths
+        id: gate
+        run: |
+          if [ ! -f crates/ticker-pico/src/main.rs ]; then
+            echo "No crates/ticker-pico/src/main.rs yet; skipping Pico release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LAST_TAG="$(git tag -l 'pico-v*' --sort=-v:refname | head -n1)"
+          if [ "${{ github.event.inputs.force_release }}" = "true" ] || [ -z "$LAST_TAG" ]; then
+            CHANGED="true"
+          elif git diff --quiet "$LAST_TAG" HEAD -- crates/ticker-pico crates/ticker-protocol .github/workflows/ci.yml; then
+            CHANGED="false"
+          else
+            CHANGED="true"
+          fi
+
+          echo "release=$CHANGED" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$LAST_TAG" ]; then
+            NEXT_TAG="pico-v0.1.0"
+          else
+            VER="${LAST_TAG#pico-v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+            NEXT_TAG="pico-v${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+          echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust + RP2350 target
+        if: steps.gate.outputs.release == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv8m.main-none-eabihf
+
+      - name: Cache cargo
+        if: steps.gate.outputs.release == 'true'
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install elf2uf2-rs
+        if: steps.gate.outputs.release == 'true'
+        run: cargo install elf2uf2-rs --locked
+
+      - name: Build ticker-pico ELF
+        if: steps.gate.outputs.release == 'true'
+        run: cargo build -p ticker-pico --release --target thumbv8m.main-none-eabihf
+
+      - name: Package UF2 and checksums
+        if: steps.gate.outputs.release == 'true'
+        run: |
+          mkdir -p dist
+          UF2="dist/ticker-pico-${{ steps.gate.outputs.tag }}.uf2"
+          elf2uf2-rs target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
+          (cd dist && sha256sum "$(basename "$UF2")" > SHA256SUMS.txt)
+
+      - name: Publish GitHub Release
+        if: steps.gate.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.gate.outputs.tag }}"
+          gh release create "$TAG" dist/* \
+            --title "ticker-pico $TAG" \
+            --generate-notes

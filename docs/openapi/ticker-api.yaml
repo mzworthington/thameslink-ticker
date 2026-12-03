@@ -7,9 +7,6 @@ info:
     Machine-to-machine JSON for the Pico 2 W doorway matrix.
     Dark-by-default product rules live in the domain catalog; this contract is the
     published language at the Worker edge.
-
-    Secrets (`THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`) are never part of this
-    document. Hydrate them via Bitwarden Secrets Manager (`bws`).
   contact:
     name: Matthew Z Worthington
   license:
