@@ -40,4 +40,4 @@ curl -sS -A pico-ticker/0.1 -H "Authorization: Bearer ${THAMESLINK_TICKER_API_KE
 # expect JSON TickerPayload with Cache-Control max-age=60
 ```
 
-CI: `.github/workflows/deploy.yml` on `main` (Environment `pulumi-prod`; repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`).
+CI: `.github/workflows/ci.yml` (`deploy-edge` job) on `main` (Environment `pulumi-prod`; repository secrets `CLOUDFLARE_API_TOKEN`, `PULUMI_ACCESS_TOKEN`, `THAMESLINK_TICKER_API_KEY`, `RAILDATA_CONSUMER_KEY`).

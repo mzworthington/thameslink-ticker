@@ -10,6 +10,10 @@ on:
         description: Cut a Pico firmware GitHub Release even if no Pico/protocol files changed
         type: boolean
         default: false
+      force_deploy:
+        description: Deploy edge Worker + Pulumi infra even if no worker/protocol/infra files changed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -64,6 +69,100 @@ jobs:
             echo "verify failed: ${{ needs.verify.result }}"
             exit 1
           fi
+
+  detect-edge-changes:
+    name: Detect edge changes
+    needs: [verify]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.diff.outputs.deploy }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check worker/protocol/infra paths
+        id: diff
+        run: |
+          if [ "${{ github.event.inputs.force_deploy }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE="${{ github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            if git rev-parse HEAD~1 >/dev/null 2>&1; then
+              BASE="HEAD~1"
+            else
+              echo "deploy=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          if git diff --quiet "$BASE" HEAD -- crates/ticker-worker crates/ticker-protocol infra .github/workflows/ci.yml; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-edge:
+    name: Pulumi up
+    needs: [verify, detect-edge-changes]
+    if: needs.detect-edge-changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: pulumi-prod
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust + wasm
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install worker-build
+        run: cargo install worker-build --locked
+        working-directory: .
+
+      - name: Build Worker Wasm
+        run: worker-build --release
+        working-directory: crates/ticker-worker
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+
+      - name: Install infra deps
+        run: pnpm install --frozen-lockfile
+
+      # Secrets: CLOUDFLARE_API_TOKEN, PULUMI_ACCESS_TOKEN, THAMESLINK_TICKER_API_KEY, RAILDATA_CONSUMER_KEY
+      # Account/zone/hostname: infra/Pulumi.prod.yaml
+      - name: Pulumi up
+        uses: pulumi/actions@v6
+        with:
+          command: up
+          stack-name: prod
+          work-dir: infra
+          upsert: true
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          THAMESLINK_TICKER_API_KEY: ${{ secrets.THAMESLINK_TICKER_API_KEY }}
+          RAILDATA_CONSUMER_KEY: ${{ secrets.RAILDATA_CONSUMER_KEY }}
 
   release-pico:
     name: Release Pico firmware
