@@ -205,7 +205,10 @@ mod firmware {
                 } else {
                     Err(EdgePollError::Transport)
                 };
-                log::info!("button diagnostic triggered (last_poll_ok={})", outcome.is_ok());
+                log::info!(
+                    "button diagnostic triggered (last_poll_ok={})",
+                    outcome.is_ok()
+                );
                 tx.send(diagnostic_flash_for(outcome));
                 Timer::after_millis(u64::from(DIAGNOSTIC_FLASH_MS)).await;
 
