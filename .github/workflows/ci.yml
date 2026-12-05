@@ -219,7 +219,7 @@ jobs:
 
       - name: Install elf2uf2-rs
         if: steps.gate.outputs.release == 'true'
-        run: cargo install elf2uf2-rs --locked
+        run: cargo install elf2uf2-rs --locked --no-default-features
 
       - name: Build ticker-pico ELF
         if: steps.gate.outputs.release == 'true'
@@ -230,7 +230,7 @@ jobs:
         run: |
           mkdir -p dist
           UF2="dist/ticker-pico-${{ steps.gate.outputs.tag }}.uf2"
-          elf2uf2-rs target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
+          elf2uf2-rs convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
           (cd dist && sha256sum "$(basename "$UF2")" > SHA256SUMS.txt)
 
       - name: Publish GitHub Release
