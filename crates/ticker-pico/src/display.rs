@@ -87,9 +87,14 @@ impl DisplayState {
     /// Evaluate raw wire data and map onto display intent per the visual map.
     #[must_use]
     pub fn from_payload(payload: &TickerPayload) -> Self {
-        let evaluated = payload.evaluate();
+        Self::from_evaluated(&payload.evaluate())
+    }
+
+    /// Map an already-evaluated [`EvaluatedTicker`] onto display intent.
+    #[must_use]
+    pub fn from_evaluated(evaluated: &ticker_protocol::EvaluatedTicker) -> Self {
         let weather_summary = if evaluated.weather.alert {
-            Some(evaluated.weather.summary)
+            Some(evaluated.weather.summary.clone())
         } else {
             None
         };
@@ -118,12 +123,12 @@ impl DisplayState {
         Self {
             border,
             line1: if show_train_lines {
-                evaluated.train.line1
+                evaluated.train.line1.clone()
             } else {
                 DisplayLine::empty()
             },
             line2: if show_train_lines {
-                evaluated.train.line2
+                evaluated.train.line2.clone()
             } else {
                 DisplayLine::empty()
             },

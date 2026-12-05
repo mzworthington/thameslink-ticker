@@ -5,7 +5,10 @@ use ticker_protocol::TickerPayload;
 
 /// Result of the auth gate before any upstream I/O.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "fixed-capacity heapless TickerPayload avoids heap allocations in shared no_std type"
+)]
 pub enum AuthOutcome {
     /// Caller may proceed; payload already produced by the upstream closure.
     Ok(TickerPayload),

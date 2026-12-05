@@ -1,8 +1,14 @@
-use ticker_protocol::WeatherInfo;
+use ticker_protocol::{evaluate_weather_windows, WeatherInfo};
 use ticker_worker::{
-    evaluate_open_meteo_forecast, open_meteo_forecast_url, weather_info_from_meteo_result,
-    MeteoError, OPEN_METEO_BASE_URL,
+    corridor_weather_from_meteo_result, open_meteo_forecast_url, parse_open_meteo_forecast,
+    CorridorWeather, MeteoError, OPEN_METEO_BASE_URL,
 };
+
+#[allow(clippy::expect_used)]
+fn evaluate_meteo(json: &str) -> WeatherInfo {
+    let corridor = parse_open_meteo_forecast(json).expect("valid Open-Meteo JSON");
+    evaluate_weather_windows(&corridor.hhe, &corridor.lbg)
+}
 
 #[test]
 fn builds_open_meteo_forecast_url_for_hhe_and_lbg() {
@@ -36,7 +42,7 @@ fn flags_rain_from_open_meteo_multi_location_json() {
       }
     ]"#;
 
-    let info = evaluate_open_meteo_forecast(body).expect("valid Open-Meteo JSON");
+    let info = evaluate_meteo(body);
     assert!(info.alert);
     assert_eq!(info.summary.as_str(), "RAIN 17:00");
 }
@@ -62,7 +68,7 @@ fn flags_frost_when_dry_and_morning_temp_at_or_below_two() {
       }
     ]"#;
 
-    let info = evaluate_open_meteo_forecast(body).expect("valid Open-Meteo JSON");
+    let info = evaluate_meteo(body);
     assert!(info.alert);
     assert_eq!(info.summary.as_str(), "1C FROST");
 }
@@ -88,7 +94,7 @@ fn stays_quiet_when_dry_and_mild() {
       }
     ]"#;
 
-    let info = evaluate_open_meteo_forecast(body).expect("valid Open-Meteo JSON");
+    let info = evaluate_meteo(body);
     assert_eq!(info, WeatherInfo::none());
 }
 
@@ -113,7 +119,7 @@ fn skips_null_hours_safely() {
       }
     ]"#;
 
-    let info = evaluate_open_meteo_forecast(body).expect("valid Open-Meteo JSON");
+    let info = evaluate_meteo(body);
     assert!(info.alert);
     assert_eq!(info.summary.as_str(), "RAIN 18:00");
 }
@@ -121,19 +127,31 @@ fn skips_null_hours_safely() {
 #[test]
 fn upstream_or_json_errors_degrade_quietly_to_none() {
     assert_eq!(
-        weather_info_from_meteo_result(Err(MeteoError::Transport)),
-        WeatherInfo::none()
+        corridor_weather_from_meteo_result(Err(MeteoError::Transport)),
+        CorridorWeather {
+            hhe: Vec::new(),
+            lbg: Vec::new()
+        }
     );
     assert_eq!(
-        weather_info_from_meteo_result(Err(MeteoError::HttpStatus(503))),
-        WeatherInfo::none()
+        corridor_weather_from_meteo_result(Err(MeteoError::HttpStatus(503))),
+        CorridorWeather {
+            hhe: Vec::new(),
+            lbg: Vec::new()
+        }
     );
     assert_eq!(
-        weather_info_from_meteo_result(Ok("not-json")),
-        WeatherInfo::none()
+        corridor_weather_from_meteo_result(Ok("not-json")),
+        CorridorWeather {
+            hhe: Vec::new(),
+            lbg: Vec::new()
+        }
     );
     assert_eq!(
-        weather_info_from_meteo_result(Ok("[{\"hourly\":{}}]")),
-        WeatherInfo::none()
+        corridor_weather_from_meteo_result(Ok("[{\"hourly\":{}}]")),
+        CorridorWeather {
+            hhe: Vec::new(),
+            lbg: Vec::new()
+        }
     );
 }

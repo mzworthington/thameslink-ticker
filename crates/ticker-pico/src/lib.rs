@@ -1,4 +1,4 @@
-//! Pico firmware crate (host-compilable stub until embassy bring-up).
+//! Pico 2 W doorway matrix firmware library.
 #![no_std]
 
 mod diagnostic;
@@ -15,7 +15,8 @@ pub use display::{
 };
 pub use mailbox::DisplayMailbox;
 pub use poll::{
-    poll_edge, poll_edge_in_window, EdgeHttpClient, EdgePollError, HttpResponse, EDGE_POLL_PATH,
+    decode_edge_response, format_bearer_header, poll_edge, poll_edge_in_window, EdgeHttpClient,
+    EdgePollError, HttpResponse, EDGE_POLL_PATH,
 };
 pub use ticker_protocol::DisplayLine;
 

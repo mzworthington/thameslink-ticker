@@ -41,7 +41,41 @@ pub trait EdgeHttpClient {
 pub const EDGE_POLL_PATH: &str = "/";
 
 const BEARER_PREFIX: &str = "Bearer ";
-const AUTH_CAPACITY: usize = 96;
+const AUTH_CAPACITY: usize = 128;
+
+/// Format `Authorization: Bearer <api_key>` into a fixed-capacity stack string.
+///
+/// # Errors
+///
+/// Returns [`EdgePollError::Buffer`] if the formatted header exceeds `128` bytes.
+pub fn format_bearer_header(api_key: &str) -> Result<String<AUTH_CAPACITY>, EdgePollError> {
+    let mut authorization = String::<AUTH_CAPACITY>::new();
+    authorization
+        .push_str(BEARER_PREFIX)
+        .map_err(|()| EdgePollError::Buffer)?;
+    authorization
+        .push_str(api_key)
+        .map_err(|()| EdgePollError::Buffer)?;
+    Ok(authorization)
+}
+
+/// Validate an HTTP status code and decode a `TickerPayload` without heap allocation.
+///
+/// # Errors
+///
+/// Maps HTTP 401 to [`EdgePollError::Unauthorized`], non-200 statuses to
+/// [`EdgePollError::Transport`], and serde failures to [`EdgePollError::Decode`].
+pub fn decode_edge_response(status: u16, body: &[u8]) -> Result<TickerPayload, EdgePollError> {
+    match status {
+        200 => {}
+        401 => return Err(EdgePollError::Unauthorized),
+        _ => return Err(EdgePollError::Transport),
+    }
+
+    serde_json_core::from_slice::<TickerPayload>(body)
+        .map(|(payload, _)| payload)
+        .map_err(|_| EdgePollError::Decode)
+}
 
 /// Poll the edge with a Bearer token and decode a `TickerPayload` without heap allocation.
 ///
@@ -54,24 +88,9 @@ pub fn poll_edge(
     api_key: &str,
     body_buf: &mut [u8],
 ) -> Result<TickerPayload, EdgePollError> {
-    let mut authorization = String::<AUTH_CAPACITY>::new();
-    authorization
-        .push_str(BEARER_PREFIX)
-        .map_err(|()| EdgePollError::Buffer)?;
-    authorization
-        .push_str(api_key)
-        .map_err(|()| EdgePollError::Buffer)?;
-
+    let authorization = format_bearer_header(api_key)?;
     let response = client.get(EDGE_POLL_PATH, authorization.as_str(), body_buf)?;
-    match response.status {
-        200 => {}
-        401 => return Err(EdgePollError::Unauthorized),
-        _ => return Err(EdgePollError::Transport),
-    }
-
-    serde_json_core::from_slice::<TickerPayload>(response.body)
-        .map(|(payload, _)| payload)
-        .map_err(|_| EdgePollError::Decode)
+    decode_edge_response(response.status, response.body)
 }
 
 /// Poll the edge only during the UK commute window (or when `force` is set).

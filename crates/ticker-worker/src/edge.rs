@@ -7,7 +7,10 @@ use crate::TickerPayload;
 
 /// Planned HTTP outcome before Workers Response construction.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "fixed-capacity heapless TickerPayload avoids heap allocations in shared no_std type"
+)]
 pub enum EdgePlan {
     /// Missing/invalid Bearer — no upstream I/O.
     Unauthorized { www_authenticate: bool },

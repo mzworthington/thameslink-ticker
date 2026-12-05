@@ -1,7 +1,7 @@
 //! Open-Meteo hourly forecast anti-corruption layer.
 
 use serde::Deserialize;
-use ticker_protocol::{evaluate_weather_windows, HourlyWeather, WeatherInfo};
+use ticker_protocol::HourlyWeather;
 
 /// Open-Meteo public Forecast API base URL (no API key required).
 pub const OPEN_METEO_BASE_URL: &str = "https://api.open-meteo.com/v1/forecast";
@@ -71,20 +71,6 @@ pub fn parse_open_meteo_forecast(json: &str) -> Result<CorridorWeather, MeteoErr
     let hhe = map_location_hours(iter.next().ok_or(MeteoError::InvalidJson)?)?;
     let lbg = map_location_hours(iter.next().ok_or(MeteoError::InvalidJson)?)?;
     Ok(CorridorWeather { hhe, lbg })
-}
-
-/// Decode an Open-Meteo response and evaluate rain/frost alerts across HHE and LBG.
-pub fn evaluate_open_meteo_forecast(json: &str) -> Result<WeatherInfo, MeteoError> {
-    let corridor = parse_open_meteo_forecast(json)?;
-    Ok(evaluate_weather_windows(&corridor.hhe, &corridor.lbg))
-}
-
-/// Turn an upstream Open-Meteo result into a [`WeatherInfo`], degrading quietly on failure.
-#[must_use]
-pub fn weather_info_from_meteo_result(result: Result<&str, MeteoError>) -> WeatherInfo {
-    result
-        .and_then(evaluate_open_meteo_forecast)
-        .unwrap_or_else(|_| WeatherInfo::none())
 }
 
 /// Turn an upstream Open-Meteo result into raw [`CorridorWeather`], degrading to empty on failure.

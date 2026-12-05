@@ -1,9 +1,7 @@
 //! Rail Data Marketplace (RDM) LDBWS JSON anti-corruption layer.
 
 use serde::{Deserialize, Serialize};
-use ticker_protocol::{evaluate_thameslink_services, ServiceSnapshot, TrainInfo};
-
-use crate::feed_error_train;
+use ticker_protocol::ServiceSnapshot;
 
 /// RDM Live Departure Board v1.2 (`GetDepBoardWithDetails` JSON) base endpoint.
 pub const RDM_LDBWS_BASE_URL: &str =
@@ -164,25 +162,6 @@ pub fn parse_rdm_departure_board(json: &str) -> Result<Vec<RdmService>, RdmError
     Ok(services.into_iter().filter_map(map_service_dto).collect())
 }
 
-/// Decode an RDM LDBWS JSON response and evaluate Thameslink severity + delay.
-pub fn evaluate_rdm_departure_board(json: &str) -> Result<(TrainInfo, u32), RdmError> {
-    let owned = parse_rdm_departure_board(json)?;
-    let snapshots: Vec<ServiceSnapshot> = owned.iter().map(RdmService::as_snapshot).collect();
-    Ok(evaluate_thameslink_services(&snapshots))
-}
-
-/// Decode an RDM response into both [`TrainInfo`] and up to `limit` Thameslink departures.
-pub fn evaluate_rdm_with_departures(
-    json: &str,
-    limit: usize,
-) -> Result<(TrainInfo, Vec<DepartureSummary>), RdmError> {
-    let owned = parse_rdm_departure_board(json)?;
-    let snapshots: Vec<ServiceSnapshot> = owned.iter().map(RdmService::as_snapshot).collect();
-    let (info, _) = evaluate_thameslink_services(&snapshots);
-    let departures = next_thameslink_departures(&owned, limit);
-    Ok((info, departures))
-}
-
 /// Extract up to `limit` Thameslink (`TL`) departure summaries in board order.
 #[must_use]
 pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<DepartureSummary> {
@@ -192,14 +171,6 @@ pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<
         .take(limit)
         .map(RdmService::to_departure_summary)
         .collect()
-}
-
-/// Turn an upstream RDM fetch result into a [`TrainInfo`], degrading to `FEED ERROR` on failure.
-#[must_use]
-pub fn train_info_from_rdm_result(result: Result<&str, RdmError>) -> TrainInfo {
-    result
-        .and_then(evaluate_rdm_departure_board)
-        .map_or_else(|_| feed_error_train(), |(info, _)| info)
 }
 
 /// Turn an upstream RDM fetch result into `(train_feed_ok, Vec<ServiceSnapshot>, Vec<DepartureSummary>)`.
@@ -216,17 +187,6 @@ pub fn raw_services_and_departures_from_rdm_result(
             (true, snapshots, departures)
         },
     )
-}
-
-/// Turn an upstream RDM fetch result into `(TrainInfo, Vec<DepartureSummary>)`.
-#[must_use]
-pub fn train_and_departures_from_rdm_result(
-    result: Result<&str, RdmError>,
-    limit: usize,
-) -> (TrainInfo, Vec<DepartureSummary>) {
-    result
-        .and_then(|json| evaluate_rdm_with_departures(json, limit))
-        .unwrap_or_else(|_| (feed_error_train(), Vec::new()))
 }
 
 fn map_service_dto(dto: RdmTrainServiceDto) -> Option<RdmService> {

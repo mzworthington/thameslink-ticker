@@ -1,9 +1,16 @@
-use ticker_protocol::TrainSeverity;
+use ticker_protocol::{evaluate_thameslink_services, TickerPayload, TrainInfo, TrainSeverity};
 use ticker_worker::{
-    evaluate_rdm_departure_board, evaluate_rdm_with_departures, parse_rdm_departure_board,
-    rdm_departure_board_url, train_info_from_rdm_result, RdmError, RDM_API_KEY_HEADER,
-    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS,
+    parse_rdm_departure_board, raw_services_and_departures_from_rdm_result,
+    rdm_departure_board_url, RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
+    RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS,
 };
+
+#[allow(clippy::expect_used)]
+fn evaluate_board(json: &str) -> (TrainInfo, u32) {
+    let owned = parse_rdm_departure_board(json).expect("valid RDM board");
+    let snapshots: Vec<_> = owned.iter().map(RdmService::as_snapshot).collect();
+    evaluate_thameslink_services(&snapshots)
+}
 
 #[test]
 fn builds_rdm_ldbws_url_for_hhe_to_lbg() {
@@ -38,7 +45,7 @@ fn ignores_delayed_southern_when_thameslink_is_on_time() {
         ]
     }"#;
 
-    let (info, delay) = evaluate_rdm_departure_board(body).expect("valid RDM board");
+    let (info, delay) = evaluate_board(body);
     assert_eq!(info.status, TrainSeverity::Ok);
     assert_eq!(info.line1.as_str(), "");
     assert_eq!(delay, 0);
@@ -63,7 +70,7 @@ fn flags_minor_thameslink_delay_and_next_healthy_tl() {
         ]
     }"#;
 
-    let (info, delay) = evaluate_rdm_departure_board(body).expect("valid RDM board");
+    let (info, delay) = evaluate_board(body);
     assert_eq!(info.status, TrainSeverity::Minor);
     assert_eq!(info.line1.as_str(), "07:42 +12m");
     assert_eq!(info.line2.as_str(), "NEXT 07:57");
@@ -82,7 +89,7 @@ fn flags_cancelled_and_filter_location_cancelled_as_disrupted() {
             }
         ]
     }"#;
-    let (info, _) = evaluate_rdm_departure_board(cancelled_at_origin).expect("valid RDM board");
+    let (info, _) = evaluate_board(cancelled_at_origin);
     assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(info.line1.as_str(), "07:42 CANC");
     assert_eq!(info.line2.as_str(), "NO ALT TL");
@@ -104,8 +111,7 @@ fn flags_cancelled_and_filter_location_cancelled_as_disrupted() {
             }
         ]
     }"#;
-    let (info, _) =
-        evaluate_rdm_departure_board(cancelled_at_destination).expect("valid RDM board");
+    let (info, _) = evaluate_board(cancelled_at_destination);
     assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(info.line1.as_str(), "08:05 CANC");
     assert_eq!(info.line2.as_str(), "NEXT 08:19");
@@ -130,7 +136,7 @@ fn flags_indefinite_delayed_etd_as_minor() {
         ]
     }"#;
 
-    let (info, delay) = evaluate_rdm_departure_board(body).expect("valid RDM board");
+    let (info, delay) = evaluate_board(body);
     assert_eq!(info.status, TrainSeverity::Minor);
     assert_eq!(info.line1.as_str(), "07:42 DLY");
     assert_eq!(info.line2.as_str(), "NEXT 07:57");
@@ -145,7 +151,7 @@ fn handles_null_or_missing_train_services_as_ok() {
         Vec::new()
     );
 
-    let (info, delay) = evaluate_rdm_departure_board("{}").expect("empty board is valid");
+    let (info, delay) = evaluate_board("{}");
     assert_eq!(info.status, TrainSeverity::Ok);
     assert_eq!(delay, 0);
 }
@@ -158,16 +164,24 @@ fn upstream_or_json_errors_degrade_to_feed_error() {
         RdmError::HttpStatus(403),
         RdmError::InvalidJson,
     ] {
-        let info = train_info_from_rdm_result(Err(err));
-        assert_eq!(info.status, TrainSeverity::Disrupted);
-        assert_eq!(info.line1.as_str(), "FEED ERROR");
-        assert_eq!(info.line2.as_str(), "CHECK APP");
+        let (feed_ok, services, departures) =
+            raw_services_and_departures_from_rdm_result(Err(err), RDM_MAX_DEPARTURES);
+        assert!(!feed_ok);
+        assert_eq!(services, Vec::new());
+        assert_eq!(departures, Vec::new());
+        let evaluated = TickerPayload::from_slices(true, feed_ok, &services, &[], &[]).evaluate();
+        assert_eq!(evaluated.train.status, TrainSeverity::Disrupted);
+        assert_eq!(evaluated.train.line1.as_str(), "FEED ERROR");
+        assert_eq!(evaluated.train.line2.as_str(), "CHECK APP");
     }
 
-    let info = train_info_from_rdm_result(Ok("not-json"));
-    assert_eq!(info.status, TrainSeverity::Disrupted);
-    assert_eq!(info.line1.as_str(), "FEED ERROR");
-    assert_eq!(info.line2.as_str(), "CHECK APP");
+    let (feed_ok, services, _) =
+        raw_services_and_departures_from_rdm_result(Ok("not-json"), RDM_MAX_DEPARTURES);
+    assert!(!feed_ok);
+    let evaluated = TickerPayload::from_slices(true, feed_ok, &services, &[], &[]).evaluate();
+    assert_eq!(evaluated.train.status, TrainSeverity::Disrupted);
+    assert_eq!(evaluated.train.line1.as_str(), "FEED ERROR");
+    assert_eq!(evaluated.train.line2.as_str(), "CHECK APP");
 }
 
 const DETAILED_BOARD_FIXTURE: &str = r#"{
@@ -198,9 +212,12 @@ const DETAILED_BOARD_FIXTURE: &str = r#"{
 
 #[test]
 fn extracts_up_to_four_thameslink_departures_with_duration() {
-    let (info, departures) =
-        evaluate_rdm_with_departures(DETAILED_BOARD_FIXTURE, RDM_MAX_DEPARTURES)
-            .expect("valid RDM JSON");
+    let (feed_ok, services, departures) =
+        raw_services_and_departures_from_rdm_result(Ok(DETAILED_BOARD_FIXTURE), RDM_MAX_DEPARTURES);
+    assert!(feed_ok);
+    let info = TickerPayload::from_slices(true, feed_ok, &services, &[], &[])
+        .evaluate()
+        .train;
     assert_eq!(info.status, TrainSeverity::Disrupted);
     assert_eq!(departures.len(), 4);
     let [first, second, third, fourth]: &[_; 4] = departures
