@@ -6,6 +6,7 @@
 fn main() {}
 
 #[cfg(all(target_arch = "arm", target_os = "none"))]
+#[allow(clippy::future_not_send, clippy::large_futures)]
 mod firmware {
     use core::fmt::Write as _;
     use core::sync::atomic::{AtomicBool, Ordering};
@@ -15,22 +16,24 @@ mod firmware {
     use embassy_executor::Spawner;
     use embassy_net::dns::DnsSocket;
     use embassy_net::tcp::client::{TcpClient, TcpClientState};
-    use embassy_net::{Config, StackResources};
+    use embassy_net::{Config, DhcpConfig, StackResources};
     use embassy_rp::bind_interrupts;
     use embassy_rp::block::ImageDef;
     use embassy_rp::clocks::RoscRng;
-    use embassy_rp::gpio::{AnyPin, Input, Level, Output, Pin as _, Pull};
+    use embassy_rp::config::Config as RpConfig;
+    use embassy_rp::dma::{Channel, InterruptHandler as DmaInterruptHandler};
+    use embassy_rp::gpio::{AnyPin, Input, Level, Output, Pull};
     use embassy_rp::multicore::{spawn_core1, Stack};
     use embassy_rp::peripherals::{DMA_CH0, PIO0, USB};
     use embassy_rp::pio::{InterruptHandler as PioInterruptHandler, Pio};
     use embassy_rp::usb::{Driver, InterruptHandler as UsbInterruptHandler};
+    use embassy_rp::Peri;
     use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
     use embassy_sync::mutex::Mutex;
     use embassy_sync::watch::Watch;
     use embassy_time::{Duration, Timer};
     use heapless::String;
     use panic_halt as _;
-    use rand_core::RngCore as _;
     use reqwless::client::{HttpClient, TlsConfig, TlsVerify};
     use reqwless::headers::ContentType;
     use reqwless::request::{Method, RequestBuilder as _};
@@ -62,6 +65,7 @@ mod firmware {
     bind_interrupts!(struct Irqs {
         PIO0_IRQ_0 => PioInterruptHandler<PIO0>;
         USBCTRL_IRQ => UsbInterruptHandler<USB>;
+        DMA_IRQ_0 => DmaInterruptHandler<DMA_CH0>;
     });
 
     struct Hub75Pins {
@@ -159,19 +163,12 @@ mod firmware {
     }
 
     #[embassy_executor::task]
-    async fn cyw43_task(
-        runner: cyw43::Runner<'static, Output<'static>, PioSpi<'static, PIO0, 0, DMA_CH0>>,
-    ) -> ! {
-        runner.run().await
-    }
-
-    #[embassy_executor::task]
     async fn net_task(mut runner: embassy_net::Runner<'static, cyw43::NetDriver<'static>>) -> ! {
         runner.run().await
     }
 
     #[embassy_executor::task]
-    async fn button_task(pin: AnyPin) {
+    async fn button_task(pin: Peri<'static, AnyPin>) {
         let mut btn = Input::new(pin, Pull::Up);
         let tx = DISPLAY_WATCH.sender();
 
@@ -201,10 +198,12 @@ mod firmware {
 
     #[embassy_executor::main]
     async fn main(spawner: Spawner) {
-        let p = embassy_rp::init(Default::default());
+        let p = embassy_rp::init(RpConfig::default());
 
         let usb_driver = Driver::new(p.USB, Irqs);
-        let _ = spawner.spawn(logger_task(usb_driver));
+        if let Ok(token) = logger_task(usb_driver) {
+            spawner.spawn(token);
+        }
 
         let hub75 = Hub75Pins {
             r1: Output::new(p.PIN_2, Level::Low),
@@ -225,7 +224,9 @@ mod firmware {
             core1_render_loop(hub75);
         });
 
-        let _ = spawner.spawn(button_task(p.PIN_15.degrade()));
+        if let Ok(token) = button_task(p.PIN_15.into()) {
+            spawner.spawn(token);
+        }
 
         // Allow USB CDC-ACM to enumerate before initial log messages.
         Timer::after_secs(2).await;
@@ -241,8 +242,9 @@ mod firmware {
             }
         };
 
-        let fw = include_bytes!("../firmware/43439A0.bin");
-        let clm = include_bytes!("../firmware/43439A0_clm.bin");
+        let fw = cyw43::aligned_bytes!("../firmware/43439A0.bin");
+        let clm = cyw43::aligned_bytes!("../firmware/43439A0_clm.bin");
+        let nvram = cyw43::aligned_bytes!("../firmware/nvram_rp2040.bin");
 
         let pwr = Output::new(p.PIN_23, Level::Low);
         let cs = Output::new(p.PIN_25, Level::High);
@@ -255,104 +257,109 @@ mod firmware {
             cs,
             p.PIN_24,
             p.PIN_29,
-            p.DMA_CH0,
+            Channel::new(p.DMA_CH0, Irqs),
         );
 
         static STATE: StaticCell<cyw43::State> = StaticCell::new();
         let state = STATE.init(cyw43::State::new());
-        let (net_device, mut control, runner) = cyw43::new(state, pwr, spi, fw).await;
-        let _ = spawner.spawn(cyw43_task(runner));
+        let (net_device, mut control, runner) = cyw43::new(state, pwr, spi, fw, nvram).await;
 
-        control.init(clm).await;
-        control
-            .set_power_management(cyw43::PowerManagementMode::PowerSave)
-            .await;
+        let wifi_and_poll = async {
+            static RESOURCES: StaticCell<StackResources<5>> = StaticCell::new();
+            control.init(clm).await;
+            control
+                .set_power_management(cyw43::PowerManagementMode::PowerSave)
+                .await;
 
-        let mut rng = RoscRng;
-        let seed = rng.next_u64();
+            let mut rng = RoscRng;
+            let seed = rng.next_u64();
 
-        static RESOURCES: StaticCell<StackResources<5>> = StaticCell::new();
-        let (stack, runner) = embassy_net::new(
-            net_device,
-            Config::dhcpv4(Default::default()),
-            RESOURCES.init(StackResources::new()),
-            seed,
-        );
-        let _ = spawner.spawn(net_task(runner));
-
-        log::info!("joining Wi-Fi SSID '{ssid}'");
-        loop {
-            match control
-                .join(ssid, JoinOptions::new(password.as_bytes()))
-                .await
-            {
-                Ok(()) => break,
-                Err(err) => {
-                    log::warn!("Wi-Fi join failed (status={}); retrying in 5s", err.status);
-                    Timer::after_secs(5).await;
-                }
-            }
-        }
-
-        log::info!("waiting for DHCP lease");
-        stack.wait_config_up().await;
-        if let Some(cfg) = stack.config_v4() {
-            log::info!("DHCP IP: {}", cfg.address);
-        }
-
-        let mut auth_header = String::<128>::new();
-        if write!(auth_header, "Bearer {api_key}").is_err() {
-            log::error!("THAMESLINK_TICKER_API_KEY exceeds buffer");
-            loop {
-                Timer::after_secs(10).await;
-            }
-        }
-
-        let tcp_state: TcpClientState<1, 4096, 4096> = TcpClientState::new();
-        let tcp_client = TcpClient::new(stack, &tcp_state);
-        let dns_socket = DnsSocket::new(stack);
-
-        let mut tls_read_buf = [0_u8; 16_384];
-        let mut tls_write_buf = [0_u8; 16_384];
-        let mut rx_buf = [0_u8; 4096];
-        let display_tx = DISPLAY_WATCH.sender();
-
-        loop {
-            control.gpio_set(0, true).await;
-            let tls_cfg = TlsConfig::new(
-                rng.next_u64(),
-                &mut tls_read_buf,
-                &mut tls_write_buf,
-                TlsVerify::None,
+            let (stack, net_runner) = embassy_net::new(
+                net_device,
+                Config::dhcpv4(DhcpConfig::default()),
+                RESOURCES.init(StackResources::new()),
+                seed,
             );
-            let mut client = HttpClient::new_with_tls(&tcp_client, &dns_socket, tls_cfg);
+            if let Ok(token) = net_task(net_runner) {
+                spawner.spawn(token);
+            }
 
-            match poll_once(&mut client, auth_header.as_str(), &mut rx_buf).await {
-                Ok(payload) => {
-                    LAST_POLL_OK.store(true, Ordering::Relaxed);
-                    let display_state = DisplayState::from_payload(&payload);
-                    log::info!(
-                        "edge ok: active={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
-                        payload.active,
-                        display_state.is_blank(),
-                        payload.train.status,
-                        payload.train.line1.as_str(),
-                        payload.train.line2.as_str(),
-                        payload.weather.alert,
-                        payload.weather.summary.as_str(),
-                    );
-                    *LATEST_POLLED_STATE.lock().await = display_state.clone();
-                    display_tx.send(display_state);
-                }
-                Err(msg) => {
-                    LAST_POLL_OK.store(false, Ordering::Relaxed);
-                    log::warn!("edge poll failed: {msg}");
+            log::info!("joining Wi-Fi SSID '{ssid}'");
+            loop {
+                match control
+                    .join(ssid, JoinOptions::new(password.as_bytes()))
+                    .await
+                {
+                    Ok(()) => break,
+                    Err(err) => {
+                        log::warn!("Wi-Fi join failed ({err:?}); retrying in 5s");
+                        Timer::after_secs(5).await;
+                    }
                 }
             }
 
-            control.gpio_set(0, false).await;
-            Timer::after(Duration::from_secs(POLL_INTERVAL_SECS)).await;
-        }
+            log::info!("waiting for DHCP lease");
+            stack.wait_config_up().await;
+            if let Some(cfg) = stack.config_v4() {
+                log::info!("DHCP IP: {}", cfg.address);
+            }
+
+            let mut auth_header = String::<128>::new();
+            if write!(auth_header, "Bearer {api_key}").is_err() {
+                log::error!("THAMESLINK_TICKER_API_KEY exceeds buffer");
+                loop {
+                    Timer::after_secs(10).await;
+                }
+            }
+
+            let tcp_state: TcpClientState<1, 4096, 4096> = TcpClientState::new();
+            let tcp_client = TcpClient::new(stack, &tcp_state);
+            let dns_socket = DnsSocket::new(stack);
+
+            let mut tls_read_buf = [0_u8; 16_384];
+            let mut tls_write_buf = [0_u8; 16_384];
+            let mut rx_buf = [0_u8; 4096];
+            let display_tx = DISPLAY_WATCH.sender();
+
+            loop {
+                control.gpio_set(0, true).await;
+                let tls_cfg = TlsConfig::new(
+                    rng.next_u64(),
+                    &mut tls_read_buf,
+                    &mut tls_write_buf,
+                    TlsVerify::None,
+                );
+                let mut client = HttpClient::new_with_tls(&tcp_client, &dns_socket, tls_cfg);
+
+                match poll_once(&mut client, auth_header.as_str(), &mut rx_buf).await {
+                    Ok(payload) => {
+                        LAST_POLL_OK.store(true, Ordering::Relaxed);
+                        let display_state = DisplayState::from_payload(&payload);
+                        log::info!(
+                            "edge ok: active={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
+                            payload.active,
+                            display_state.is_blank(),
+                            payload.train.status,
+                            payload.train.line1.as_str(),
+                            payload.train.line2.as_str(),
+                            payload.weather.alert,
+                            payload.weather.summary.as_str(),
+                        );
+                        *LATEST_POLLED_STATE.lock().await = display_state.clone();
+                        display_tx.send(display_state);
+                    }
+                    Err(msg) => {
+                        LAST_POLL_OK.store(false, Ordering::Relaxed);
+                        log::warn!("edge poll failed: {msg}");
+                    }
+                }
+
+                control.gpio_set(0, false).await;
+                Timer::after(Duration::from_secs(POLL_INTERVAL_SECS)).await;
+            }
+        };
+
+        embassy_futures::join::join(runner.run(), wifi_and_poll).await;
     }
 
     async fn poll_once<'a>(
