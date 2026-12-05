@@ -220,9 +220,12 @@ jobs:
         if: steps.gate.outputs.release == 'true'
         uses: Swatinem/rust-cache@v2
 
-      - name: Install elf2uf2-rs
+      - name: Install picotool
         if: steps.gate.outputs.release == 'true'
-        run: cargo install --git https://github.com/JoNil/elf2uf2-rs --rev f14bf2d981772cd9fbe5bac33b685719caac1add --locked --no-default-features elf2uf2-rs
+        run: |
+          curl -fsSL https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.3.1-0/picotool-2.3.1-x86_64-lin.tar.gz \
+            | tar -xz -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/picotool" >> "$GITHUB_PATH"
 
       - name: Build ticker-pico ELF
         if: steps.gate.outputs.release == 'true'
@@ -233,7 +236,7 @@ jobs:
         run: |
           mkdir -p dist
           UF2="dist/ticker-pico-${{ steps.gate.outputs.tag }}.uf2"
-          elf2uf2-rs convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
+          picotool uf2 convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
           (cd dist && sha256sum "$(basename "$UF2")" > SHA256SUMS.txt)
 
       - name: Publish GitHub Release
