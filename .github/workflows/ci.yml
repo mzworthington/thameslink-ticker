@@ -34,7 +34,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown, thumbv8m.main-none-eabihf
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -47,6 +47,9 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --all-targets
+
+      - name: Check Pico firmware target
+        run: cargo check -p ticker-pico --target thumbv8m.main-none-eabihf
 
       - name: Summary
         if: always()
@@ -123,7 +126,7 @@ jobs:
       - name: Install Rust + wasm
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown, thumbv8m.main-none-eabihf
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -219,7 +222,7 @@ jobs:
 
       - name: Install elf2uf2-rs
         if: steps.gate.outputs.release == 'true'
-        run: cargo install elf2uf2-rs --locked --no-default-features
+        run: cargo install --git https://github.com/JoNil/elf2uf2-rs --rev f14bf2d981772cd9fbe5bac33b685719caac1add --locked --no-default-features elf2uf2-rs
 
       - name: Build ticker-pico ELF
         if: steps.gate.outputs.release == 'true'
