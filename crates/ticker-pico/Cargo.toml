@@ -4,12 +4,51 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "RP2350 doorway matrix firmware (embassy-rp; host stub for workspace gates)"
+description = "RP2350 doorway matrix firmware (embassy-rp)"
 
-[lints]
-workspace = true
+[lints.rust]
+# RP2350 Boot ROM requires #[link_section = ".start_block"] on IMAGE_DEF, which rustc treats as unsafe.
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 
 [dependencies]
 heapless = { version = "0.8", default-features = false, features = ["serde"] }
 serde-json-core = { version = "0.6", default-features = false }
 ticker-protocol = { path = "../ticker-protocol" }
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+cortex-m-rt = "0.7"
+cyw43 = "0.3"
+cyw43-pio = "0.4"
+embassy-executor = { version = "0.7", features = ["arch-cortex-m", "executor-thread"] }
+embassy-net = { version = "0.6", features = ["tcp", "dns", "dhcpv4", "medium-ethernet"] }
+embassy-rp = { version = "0.4", features = ["rp235xa", "time-driver", "binary-info", "critical-section-impl"] }
+embassy-sync = "0.6"
+embassy-time = "0.4"
+embassy-usb-logger = "0.4"
+log = "0.4"
+panic-halt = "1.0"
+reqwless = { version = "0.13", default-features = false, features = ["embedded-tls"] }
+static_cell = "2.1"
