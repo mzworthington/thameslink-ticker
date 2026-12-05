@@ -19,10 +19,10 @@ Machine-to-machine JSON for the Pico doorway matrix. Full schema and examples li
 | Field | Rules |
 | --- | --- |
 | `active` | `true` on live API responses (`false` in Pico quiet state outside commute window) |
+| `train_feed_ok` | `false` when upstream Rail Data Marketplace fetch or parse failed (`FEED ERROR` on Pico) |
+| `services` | Up to 16 raw `ServiceSnapshot` records (`atoc_code`, `booked_departure`, `realtime_departure`, `cancelled`, `delayed`) evaluated on the Pico |
+| `hhe_weather` | Up to 24 hourly `HourlyWeather` records for Haywards Heath (`hour`, `temperature_c`, `precipitation_probability`, `precipitation_mm`) |
+| `lbg_weather` | Up to 24 hourly `HourlyWeather` records for London Bridge |
 | `departures` | Up to 4 upcoming Thameslink services (`std`, `etd`, `platform`, `destination`, `arrival_lbg`, `duration_mins`, `cancelled`) |
-| `train.status` | `inactive` \| `ok` \| `minor` \| `disrupted` |
-| `train.line1` / `line2` | ≤ 10 characters (`DisplayLine`) |
-| `weather.alert` | `true` when rain or frost thresholds fire |
-| `weather.summary` | ≤ 10 characters |
 
-Shared Rust constants `TRAIN_SEVERITY_WIRE` and `DISPLAY_LINE_MAX_LEN` in `ticker-protocol` are locked to this document by contract tests.
+Shared Rust constants `MAX_SERVICES`, `MAX_WEATHER_HOURS`, `TRAIN_SEVERITY_WIRE`, and `DISPLAY_LINE_MAX_LEN` in `ticker-protocol` are locked to the OpenAPI contract by tests.

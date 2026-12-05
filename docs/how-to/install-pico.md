@@ -44,3 +44,20 @@ bws run -- cargo build -p ticker-pico --release --target thumbv8m.main-none-eabi
 picotool uf2 convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico -t elf /tmp/ticker-pico.uf2
 UF2_PATH=/tmp/ticker-pico.uf2 bws run -- ./bin/install-pico
 ```
+
+Or flash directly via Cargo (`picotool load -u -v -x -t elf` in `.cargo/config.toml`):
+
+```bash
+bws run -- cargo run -p ticker-pico --bin ticker-pico --release --target thumbv8m.main-none-eabihf
+```
+
+## Debug logs over USB
+
+`ticker-pico` streams `embassy-usb-logger` logs over USB CDC-ACM after a 2-second boot delay:
+
+```bash
+ls /dev/cu.usbmodem*
+screen /dev/cu.usbmodem* 115200
+```
+
+*(Exit `screen` with `Ctrl-A`, then `K`, then `Y`.)*
