@@ -1,5 +1,5 @@
 use ticker_pico::{render_frame, DisplayState, Rgb8, FRAME_HEIGHT, FRAME_WIDTH};
-use ticker_protocol::{DisplayLine, TickerPayload, TrainInfo, TrainSeverity, WeatherInfo};
+use ticker_protocol::{HourlyWeather, ServiceSnapshot, TickerPayload};
 
 #[test]
 fn blank_state_keeps_every_pixel_black() {
@@ -13,15 +13,12 @@ fn blank_state_keeps_every_pixel_black() {
 
 #[test]
 fn minor_border_paints_outer_amber_ring_and_train_glyphs() {
-    let state = DisplayState::from_payload(&TickerPayload {
-        active: true,
-        train: TrainInfo {
-            status: TrainSeverity::Minor,
-            line1: DisplayLine::from_truncated("07:42 +12m"),
-            line2: DisplayLine::from_truncated("NEXT 07:58"),
-        },
-        weather: WeatherInfo::none(),
-    });
+    let services = [
+        ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
+        ServiceSnapshot::new("TL", "0758", Some("0758"), false, false),
+    ];
+    let state =
+        DisplayState::from_payload(&TickerPayload::from_slices(true, true, &services, &[], &[]));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::AMBER);
     assert_eq!(frame[0][FRAME_WIDTH - 1], Rgb8::AMBER);
@@ -42,14 +39,14 @@ fn minor_border_paints_outer_amber_ring_and_train_glyphs() {
 
 #[test]
 fn weather_only_paints_rain_icon_and_time_without_train_border() {
-    let state = DisplayState::from_payload(&TickerPayload {
-        active: true,
-        train: TrainInfo::clear(TrainSeverity::Ok),
-        weather: WeatherInfo {
-            alert: true,
-            summary: DisplayLine::from_truncated("RAIN 17:00"),
-        },
-    });
+    let rain = [HourlyWeather {
+        hour: 17,
+        temperature_c: 12.0,
+        precipitation_probability: 80,
+        precipitation_mm: 1.5,
+    }];
+    let state =
+        DisplayState::from_payload(&TickerPayload::from_slices(true, true, &[], &rain, &[]));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::BLACK);
     // Rain cloud (x=6, y=21) and raindrop (x=5, y=26) in 8x8 icon at (4, 21).
@@ -65,18 +62,23 @@ fn weather_only_paints_rain_icon_and_time_without_train_border() {
 
 #[test]
 fn disrupted_with_frost_paints_crimson_border_and_frost_icon() {
-    let state = DisplayState::from_payload(&TickerPayload {
-        active: true,
-        train: TrainInfo {
-            status: TrainSeverity::Disrupted,
-            line1: DisplayLine::from_truncated("07:42 CANC"),
-            line2: DisplayLine::from_truncated("NEXT 07:58"),
-        },
-        weather: WeatherInfo {
-            alert: true,
-            summary: DisplayLine::from_truncated("1C FROST"),
-        },
-    });
+    let services = [
+        ServiceSnapshot::new("TL", "0742", None, true, false),
+        ServiceSnapshot::new("TL", "0758", Some("0758"), false, false),
+    ];
+    let frost = [HourlyWeather {
+        hour: 7,
+        temperature_c: 1.0,
+        precipitation_probability: 10,
+        precipitation_mm: 0.0,
+    }];
+    let state = DisplayState::from_payload(&TickerPayload::from_slices(
+        true,
+        true,
+        &services,
+        &frost,
+        &[],
+    ));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::CRIMSON);
     assert_eq!(frame[1][1], Rgb8::CRIMSON);

@@ -32,7 +32,7 @@ sequenceDiagram
 
 ## Edge plan (host-tested)
 
-`plan_edge_get` encodes the edge gate without building a Workers `Response`: unauthorized → otherwise call the upstream closure once. The Pico firmware (`poll_edge_in_window`) decides whether to poll based on `is_commute_window_uk`.
+`plan_edge_get` encodes the edge gate without building a Workers `Response`: unauthorized → otherwise call the upstream closure once. `poll_edge_in_window` and `is_commute_window_uk` in `ticker-pico` encode the commute-window gate (host-tested; `main.rs` currently polls every 60 s unconditionally until RTC/SNTP time sync is wired in).
 
 ## Related
 

@@ -6,7 +6,8 @@ use crate::auth::authorize_bearer;
 use crate::TickerPayload;
 
 /// Planned HTTP outcome before Workers Response construction.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum EdgePlan {
     /// Missing/invalid Bearer — no upstream I/O.
     Unauthorized { www_authenticate: bool },

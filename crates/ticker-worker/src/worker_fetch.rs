@@ -11,11 +11,11 @@ use worker::{
 
 use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
-    emit_analytics_sample, match_docs_route, open_meteo_forecast_url, plan_edge_get_async,
-    rdm_departure_board_url, train_and_departures_from_rdm_result, weather_info_from_meteo_result,
-    AnalyticsSample, AnalyticsSink, AnalyticsWriteError, DepartureSummary, EdgePlan, MeteoError,
-    RdmError, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
-    RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    corridor_weather_from_meteo_result, emit_analytics_sample, match_docs_route,
+    open_meteo_forecast_url, plan_edge_get_async, raw_services_and_departures_from_rdm_result,
+    rdm_departure_board_url, AnalyticsSample, AnalyticsSink, AnalyticsWriteError, DepartureSummary,
+    EdgePlan, MeteoError, RdmError, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER,
+    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 use ticker_protocol::TickerPayload;
 
@@ -32,13 +32,14 @@ struct WorkersAnalyticsSink {
 }
 
 impl AnalyticsSink for WorkersAnalyticsSink {
-    fn write_data_point(
-        &mut self,
-        sample: &AnalyticsSample<'_>,
-    ) -> Result<(), AnalyticsWriteError> {
+    fn write_data_point(&mut self, sample: &AnalyticsSample) -> Result<(), AnalyticsWriteError> {
         AnalyticsEngineDataPointBuilder::new()
             .indexes([sample.index])
-            .blobs([sample.status, sample.line1, sample.weather_summary])
+            .blobs([
+                sample.status,
+                sample.line1.as_str(),
+                sample.weather_summary.as_str(),
+            ])
             .doubles([sample.max_delay_mins])
             .write_to(&self.dataset)
             .map_err(|_| AnalyticsWriteError)
@@ -89,7 +90,7 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     }
 }
 
-fn emit_from_env(env: &Env, sample: &AnalyticsSample<'_>) {
+fn emit_from_env(env: &Env, sample: &AnalyticsSample) {
     let Ok(dataset) = env.analytics_engine("ANALYTICS") else {
         return;
     };
@@ -102,7 +103,7 @@ async fn fetch_live_payload(env: &Env) -> (TickerPayload, Vec<DepartureSummary>)
     if let Err(err) = &raw_rdm {
         console_error!("RDM fetch failed: {err:?}");
     }
-    let (train, departures) = train_and_departures_from_rdm_result(
+    let (train_feed_ok, services, departures) = raw_services_and_departures_from_rdm_result(
         raw_rdm.as_deref().map_err(|err| *err),
         RDM_MAX_DEPARTURES,
     );
@@ -111,9 +112,12 @@ async fn fetch_live_payload(env: &Env) -> (TickerPayload, Vec<DepartureSummary>)
     if let Err(err) = &raw_meteo {
         console_error!("Open-Meteo fetch failed: {err:?}");
     }
-    let weather = weather_info_from_meteo_result(raw_meteo.as_deref().map_err(|err| *err));
+    let corridor = corridor_weather_from_meteo_result(raw_meteo.as_deref().map_err(|err| *err));
 
-    (aggregate_ticker_payload(true, train, weather), departures)
+    (
+        aggregate_ticker_payload(true, train_feed_ok, &services, &corridor.hhe, &corridor.lbg),
+        departures,
+    )
 }
 
 async fn fetch_rdm_departure_board(env: &Env) -> std::result::Result<String, RdmError> {

@@ -17,16 +17,16 @@ pub use auth::{authorize_bearer, handle_authenticated_poll, AuthOutcome};
 pub use docs_route::{match_docs_route, DocsResponse, OPENAPI_SPEC_YAML, SWAGGER_UI_HTML};
 pub use edge::{plan_edge_get, plan_edge_get_async, EdgePlan};
 pub use meteo::{
-    evaluate_open_meteo_forecast, open_meteo_forecast_url, parse_open_meteo_forecast,
-    weather_info_from_meteo_result, CorridorWeather, MeteoError, HHE_COORDS, LBG_COORDS,
-    OPEN_METEO_BASE_URL, OPEN_METEO_USER_AGENT,
+    corridor_weather_from_meteo_result, evaluate_open_meteo_forecast, open_meteo_forecast_url,
+    parse_open_meteo_forecast, weather_info_from_meteo_result, CorridorWeather, MeteoError,
+    HHE_COORDS, LBG_COORDS, OPEN_METEO_BASE_URL, OPEN_METEO_USER_AGENT,
 };
 pub use rdm::{
     evaluate_rdm_departure_board, evaluate_rdm_with_departures, next_thameslink_departures,
-    parse_rdm_departure_board, rdm_departure_board_url, train_and_departures_from_rdm_result,
-    train_info_from_rdm_result, DepartureSummary, RdmError, RdmService, RDM_API_KEY_HEADER,
-    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_LDBWS_BASE_URL, RDM_MAX_DEPARTURES,
-    RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    parse_rdm_departure_board, raw_services_and_departures_from_rdm_result,
+    rdm_departure_board_url, train_and_departures_from_rdm_result, train_info_from_rdm_result,
+    DepartureSummary, RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
+    RDM_DESTINATION_CRS, RDM_LDBWS_BASE_URL, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 pub use ticker_protocol::TickerPayload;
 

@@ -87,6 +87,17 @@ pub fn weather_info_from_meteo_result(result: Result<&str, MeteoError>) -> Weath
         .unwrap_or_else(|_| WeatherInfo::none())
 }
 
+/// Turn an upstream Open-Meteo result into raw [`CorridorWeather`], degrading to empty on failure.
+#[must_use]
+pub fn corridor_weather_from_meteo_result(result: Result<&str, MeteoError>) -> CorridorWeather {
+    result
+        .and_then(parse_open_meteo_forecast)
+        .unwrap_or_else(|_| CorridorWeather {
+            hhe: Vec::new(),
+            lbg: Vec::new(),
+        })
+}
+
 fn map_location_hours(location: OpenMeteoLocationDto) -> Result<Vec<HourlyWeather>, MeteoError> {
     let hourly = location.hourly.ok_or(MeteoError::InvalidJson)?;
     let count = hourly

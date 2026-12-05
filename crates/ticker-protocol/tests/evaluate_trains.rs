@@ -3,20 +3,8 @@ use ticker_protocol::{evaluate_thameslink_services, ServiceSnapshot, TrainSeveri
 #[test]
 fn ignores_delays_under_five_minutes_and_southern_trains() {
     let services = [
-        ServiceSnapshot {
-            atoc_code: "SN",
-            booked_departure: "0730",
-            realtime_departure: Some("0755"),
-            cancelled: false,
-            delayed: false,
-        },
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0742",
-            realtime_departure: Some("0746"),
-            cancelled: false,
-            delayed: false,
-        },
+        ServiceSnapshot::new("SN", "0730", Some("0755"), false, false),
+        ServiceSnapshot::new("TL", "0742", Some("0746"), false, false),
     ];
 
     let (info, delay) = evaluate_thameslink_services(&services);
@@ -27,20 +15,8 @@ fn ignores_delays_under_five_minutes_and_southern_trains() {
 #[test]
 fn flags_minor_delay_and_surfaces_next_healthy_tl() {
     let services = [
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0742",
-            realtime_departure: Some("0754"),
-            cancelled: false,
-            delayed: false,
-        },
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0757",
-            realtime_departure: Some("0757"),
-            cancelled: false,
-            delayed: false,
-        },
+        ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
+        ServiceSnapshot::new("TL", "0757", Some("0757"), false, false),
     ];
 
     let (info, delay) = evaluate_thameslink_services(&services);
@@ -52,13 +28,7 @@ fn flags_minor_delay_and_surfaces_next_healthy_tl() {
 
 #[test]
 fn flags_cancellation_as_disrupted() {
-    let services = [ServiceSnapshot {
-        atoc_code: "TL",
-        booked_departure: "0742",
-        realtime_departure: None,
-        cancelled: true,
-        delayed: false,
-    }];
+    let services = [ServiceSnapshot::new("TL", "0742", None, true, false)];
 
     let (info, delay) = evaluate_thameslink_services(&services);
     assert_eq!(info.status, TrainSeverity::Disrupted);
@@ -69,13 +39,13 @@ fn flags_cancellation_as_disrupted() {
 
 #[test]
 fn flags_fifteen_minute_delay_as_disrupted() {
-    let services = [ServiceSnapshot {
-        atoc_code: "TL",
-        booked_departure: "0742",
-        realtime_departure: Some("0757"),
-        cancelled: false,
-        delayed: false,
-    }];
+    let services = [ServiceSnapshot::new(
+        "TL",
+        "0742",
+        Some("0757"),
+        false,
+        false,
+    )];
 
     let (info, delay) = evaluate_thameslink_services(&services);
     assert_eq!(info.status, TrainSeverity::Disrupted);
@@ -85,20 +55,8 @@ fn flags_fifteen_minute_delay_as_disrupted() {
 #[test]
 fn flags_indefinite_delay_without_eta_as_minor() {
     let services = [
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0742",
-            realtime_departure: None,
-            cancelled: false,
-            delayed: true,
-        },
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0757",
-            realtime_departure: Some("0757"),
-            cancelled: false,
-            delayed: false,
-        },
+        ServiceSnapshot::new("TL", "0742", None, false, true),
+        ServiceSnapshot::new("TL", "0757", Some("0757"), false, false),
     ];
 
     let (info, delay) = evaluate_thameslink_services(&services);

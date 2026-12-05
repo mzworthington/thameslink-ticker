@@ -1,26 +1,52 @@
-use ticker_protocol::{DisplayLine, TickerPayload, TrainInfo, TrainSeverity, WeatherInfo};
+use ticker_protocol::{HourlyWeather, ServiceSnapshot, TickerPayload, TrainSeverity};
 
 #[test]
-fn train_severity_round_trips_lowercase_json() {
+fn raw_payload_round_trips_and_evaluates() {
+    let mut services = heapless::Vec::new();
+    services
+        .push(ServiceSnapshot::new(
+            "TL",
+            "0742",
+            Some("0754"),
+            false,
+            false,
+        ))
+        .unwrap();
+    services
+        .push(ServiceSnapshot::new(
+            "TL",
+            "0754",
+            Some("0754"),
+            false,
+            false,
+        ))
+        .unwrap();
+
+    let mut hhe_weather = heapless::Vec::new();
+    hhe_weather
+        .push(HourlyWeather {
+            hour: 17,
+            temperature_c: 12.0,
+            precipitation_probability: 80,
+            precipitation_mm: 1.5,
+        })
+        .unwrap();
+
     let payload = TickerPayload {
         active: true,
-        train: TrainInfo {
-            status: TrainSeverity::Minor,
-            line1: DisplayLine::from_truncated("07:42 +12m"),
-            line2: DisplayLine::from_truncated("NEXT 07:54"),
-        },
-        weather: WeatherInfo {
-            alert: true,
-            summary: DisplayLine::from_truncated("RAIN 17:00"),
-        },
+        train_feed_ok: true,
+        services,
+        hhe_weather,
+        lbg_weather: heapless::Vec::new(),
     };
 
     let json = serde_json::to_string(&payload).expect("serialize");
-    assert!(json.contains("\"minor\""));
-    assert!(!json.contains("\"Minor\""));
-
     let decoded: TickerPayload = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(decoded, payload);
-    assert_eq!(decoded.train.line1.as_str(), "07:42 +12m");
-    assert_eq!(decoded.weather.summary.as_str(), "RAIN 17:00");
+
+    let evaluated = decoded.evaluate();
+    assert_eq!(evaluated.train.status, TrainSeverity::Minor);
+    assert_eq!(evaluated.train.line1.as_str(), "07:42 +12m");
+    assert_eq!(evaluated.train.line2.as_str(), "NEXT 07:54");
+    assert_eq!(evaluated.weather.summary.as_str(), "RAIN 17:00");
 }

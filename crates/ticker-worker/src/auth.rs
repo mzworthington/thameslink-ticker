@@ -4,7 +4,8 @@ use subtle::ConstantTimeEq;
 use ticker_protocol::TickerPayload;
 
 /// Result of the auth gate before any upstream I/O.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum AuthOutcome {
     /// Caller may proceed; payload already produced by the upstream closure.
     Ok(TickerPayload),

@@ -44,7 +44,16 @@ fn openapi_ticker_payload_required_fields_match_rust_shape() {
         .unwrap();
 
     let names: Vec<&str> = required.iter().filter_map(Value::as_str).collect();
-    assert_eq!(names, vec!["active", "train", "weather"]);
+    assert_eq!(
+        names,
+        vec![
+            "active",
+            "train_feed_ok",
+            "services",
+            "hhe_weather",
+            "lbg_weather"
+        ]
+    );
 }
 
 #[test]
@@ -64,16 +73,17 @@ fn every_openapi_success_example_deserializes_as_ticker_payload() {
     for (name, example) in examples {
         let value = example.get("value").unwrap();
         let payload: TickerPayload = serde_json::from_value(value.clone()).unwrap();
+        let evaluated = payload.evaluate();
         assert!(
-            payload.train.line1.as_str().len() <= DISPLAY_LINE_MAX_LEN,
+            evaluated.train.line1.as_str().len() <= DISPLAY_LINE_MAX_LEN,
             "example `{name}` line1 exceeds matrix budget"
         );
         assert!(
-            payload.train.line2.as_str().len() <= DISPLAY_LINE_MAX_LEN,
+            evaluated.train.line2.as_str().len() <= DISPLAY_LINE_MAX_LEN,
             "example `{name}` line2 exceeds matrix budget"
         );
         assert!(
-            payload.weather.summary.as_str().len() <= DISPLAY_LINE_MAX_LEN,
+            evaluated.weather.summary.as_str().len() <= DISPLAY_LINE_MAX_LEN,
             "example `{name}` weather summary exceeds matrix budget"
         );
     }
@@ -88,5 +98,8 @@ fn inactive_factory_matches_openapi_inactive_example() {
 
     let from_openapi: TickerPayload = serde_json::from_value(example.clone()).unwrap();
     assert_eq!(from_openapi, TickerPayload::inactive());
-    assert_eq!(from_openapi.train.status, TrainSeverity::Inactive);
+    assert_eq!(
+        from_openapi.evaluate().train.status,
+        TrainSeverity::Inactive
+    );
 }

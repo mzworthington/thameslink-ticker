@@ -12,7 +12,8 @@ Optional after the core install:
 
 | Task | Command |
 | --- | --- |
-| Pico firmware target | `mise run install-pico-target` (`probe-rs` when flashing) |
+| Flash Pico 2 W over USB | `picotool` or `probe-rs` (or copy `.uf2` to `RP2350` in BOOTSEL mode) |
+| Re-add RP2350 target manually | `mise run install-pico-target` |
 
 ## Steps
 
@@ -23,7 +24,7 @@ Optional after the core install:
    cd thameslink-ticker
    ```
 
-2. Trust and install the pinned toolchain (Rust 1.100.1 with clippy/rustfmt + `wasm32-unknown-unknown`, Node, pnpm, Pulumi, `bws`, `worker-build`):
+2. Trust and install the pinned toolchain (Rust 1.100.1 with clippy/rustfmt + `wasm32-unknown-unknown` + `thumbv8m.main-none-eabihf`, Node, pnpm, Pulumi, `bws`, `worker-build`):
 
    ```bash
    mise trust

@@ -1,7 +1,5 @@
 use ticker_pico::{poll_edge, poll_edge_in_window, EdgeHttpClient, EdgePollError, HttpResponse};
-use ticker_protocol::{
-    DisplayLine, TickerPayload, TrainInfo, TrainSeverity, UkCivilTime, WeatherInfo, Weekday,
-};
+use ticker_protocol::{ServiceSnapshot, TickerPayload, UkCivilTime, Weekday};
 
 struct ScriptedClient {
     status: u16,
@@ -39,7 +37,7 @@ impl EdgeHttpClient for ScriptedClient {
 
 #[test]
 fn authorized_poll_decodes_ticker_payload_without_heap() {
-    let body = br#"{"active":true,"train":{"status":"minor","line1":"07:42 +12m","line2":"NEXT 07:58"},"weather":{"alert":false,"summary":""}}"#;
+    let body = br#"{"active":true,"train_feed_ok":true,"services":[{"atoc_code":"TL","booked_departure":"0742","realtime_departure":"0754","cancelled":false,"delayed":false}],"hhe_weather":[],"lbg_weather":[]}"#;
     let mut client = ScriptedClient {
         status: 200,
         body,
@@ -52,17 +50,16 @@ fn authorized_poll_decodes_ticker_payload_without_heap() {
 
     assert_eq!(client.last_authorization, "Bearer test-api-key");
     assert_eq!(client.last_path, "/");
+    let expected_services = [ServiceSnapshot::new(
+        "TL",
+        "0742",
+        Some("0754"),
+        false,
+        false,
+    )];
     assert_eq!(
         payload,
-        TickerPayload {
-            active: true,
-            train: TrainInfo {
-                status: TrainSeverity::Minor,
-                line1: DisplayLine::from_truncated("07:42 +12m"),
-                line2: DisplayLine::from_truncated("NEXT 07:58"),
-            },
-            weather: WeatherInfo::none(),
-        }
+        TickerPayload::from_slices(true, true, &expected_services, &[], &[])
     );
 }
 
@@ -82,7 +79,8 @@ fn unauthorized_poll_returns_auth_error_without_decode() {
 
 #[test]
 fn skips_http_outside_commute_window_and_polls_inside_or_forced() {
-    let body = br#"{"active":true,"train":{"status":"ok","line1":"","line2":""},"weather":{"alert":false,"summary":""}}"#;
+    let body =
+        br#"{"active":true,"train_feed_ok":true,"services":[],"hhe_weather":[],"lbg_weather":[]}"#;
     let mut client = ScriptedClient {
         status: 200,
         body,

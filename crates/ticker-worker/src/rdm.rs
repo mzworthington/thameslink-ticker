@@ -57,16 +57,16 @@ pub struct RdmService {
 }
 
 impl RdmService {
-    /// Borrow as the `#![no_std]` domain [`ServiceSnapshot`].
+    /// Convert to the `#![no_std]` domain [`ServiceSnapshot`].
     #[must_use]
-    pub fn as_snapshot(&self) -> ServiceSnapshot<'_> {
-        ServiceSnapshot {
-            atoc_code: self.atoc_code.as_str(),
-            booked_departure: self.booked_departure.as_str(),
-            realtime_departure: self.realtime_departure.as_deref(),
-            cancelled: self.cancelled,
-            delayed: self.delayed,
-        }
+    pub fn as_snapshot(&self) -> ServiceSnapshot {
+        ServiceSnapshot::new(
+            self.atoc_code.as_str(),
+            self.booked_departure.as_str(),
+            self.realtime_departure.as_deref(),
+            self.cancelled,
+            self.delayed,
+        )
     }
 
     /// Convert to a public edge summary for JSON clients / Swagger UI.
@@ -167,7 +167,7 @@ pub fn parse_rdm_departure_board(json: &str) -> Result<Vec<RdmService>, RdmError
 /// Decode an RDM LDBWS JSON response and evaluate Thameslink severity + delay.
 pub fn evaluate_rdm_departure_board(json: &str) -> Result<(TrainInfo, u32), RdmError> {
     let owned = parse_rdm_departure_board(json)?;
-    let snapshots: Vec<ServiceSnapshot<'_>> = owned.iter().map(RdmService::as_snapshot).collect();
+    let snapshots: Vec<ServiceSnapshot> = owned.iter().map(RdmService::as_snapshot).collect();
     Ok(evaluate_thameslink_services(&snapshots))
 }
 
@@ -177,7 +177,7 @@ pub fn evaluate_rdm_with_departures(
     limit: usize,
 ) -> Result<(TrainInfo, Vec<DepartureSummary>), RdmError> {
     let owned = parse_rdm_departure_board(json)?;
-    let snapshots: Vec<ServiceSnapshot<'_>> = owned.iter().map(RdmService::as_snapshot).collect();
+    let snapshots: Vec<ServiceSnapshot> = owned.iter().map(RdmService::as_snapshot).collect();
     let (info, _) = evaluate_thameslink_services(&snapshots);
     let departures = next_thameslink_departures(&owned, limit);
     Ok((info, departures))
@@ -200,6 +200,22 @@ pub fn train_info_from_rdm_result(result: Result<&str, RdmError>) -> TrainInfo {
     result
         .and_then(evaluate_rdm_departure_board)
         .map_or_else(|_| feed_error_train(), |(info, _)| info)
+}
+
+/// Turn an upstream RDM fetch result into `(train_feed_ok, Vec<ServiceSnapshot>, Vec<DepartureSummary>)`.
+#[must_use]
+pub fn raw_services_and_departures_from_rdm_result(
+    result: Result<&str, RdmError>,
+    limit: usize,
+) -> (bool, Vec<ServiceSnapshot>, Vec<DepartureSummary>) {
+    result.and_then(parse_rdm_departure_board).map_or_else(
+        |_| (false, Vec::new(), Vec::new()),
+        |owned| {
+            let snapshots = owned.iter().map(RdmService::as_snapshot).collect();
+            let departures = next_thameslink_departures(&owned, limit);
+            (true, snapshots, departures)
+        },
+    )
 }
 
 /// Turn an upstream RDM fetch result into `(TrainInfo, Vec<DepartureSummary>)`.

@@ -2,10 +2,12 @@
 
 use core::fmt::Write;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{DisplayLine, WeatherInfo};
 
 /// One hourly weather sample after anti-corruption mapping.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct HourlyWeather {
     /// Local hour of day (`0..=23`).
     pub hour: u32,

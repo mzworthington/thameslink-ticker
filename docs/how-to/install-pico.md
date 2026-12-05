@@ -3,7 +3,7 @@
 Flash the latest `ticker-pico` GitHub Release `.uf2` to a Raspberry Pi Pico 2 W (RP2350) over USB from your macOS or Linux host.
 
 > [!NOTE]
-> `crates/ticker-pico` is currently a host-compilable library stub without an `embassy-rp` `main.rs` binary yet. The one-line installer requires a published `ticker-pico-*.uf2` asset from the `release-pico` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+> [`crates/ticker-pico/src/main.rs`](../../crates/ticker-pico/src/main.rs) currently reads `WIFI_SSID`, `WIFI_PASSWORD`, and `THAMESLINK_TICKER_API_KEY` at **compile time** via `option_env!`. The prebuilt `ticker-pico-*.uf2` asset from the `release-pico` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) is built without those secrets, so until runtime provisioning is added, build a local `.uf2` with your credentials and pass `UF2_PATH` to `bin/install-pico`.
 
 ## Prerequisites
 
@@ -34,3 +34,13 @@ bws run -- bash -c 'curl -fsSL https://raw.githubusercontent.com/mzworthington/t
 | `GITHUB_TOKEN` | Authenticate GitHub API requests |
 | `UF2_PATH` | Flash a local `.uf2` file instead of downloading a Release |
 | `BOOTSEL_WAIT_SECONDS` | Seconds to wait for the `RP2350` USB volume (default `30`) |
+
+## Build and flash from source
+
+To bake `WIFI_SSID`, `WIFI_PASSWORD`, and `THAMESLINK_TICKER_API_KEY` into the firmware today:
+
+```bash
+bws run -- cargo build -p ticker-pico --release --target thumbv8m.main-none-eabihf
+picotool uf2 convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico -t elf /tmp/ticker-pico.uf2
+UF2_PATH=/tmp/ticker-pico.uf2 bws run -- ./bin/install-pico
+```

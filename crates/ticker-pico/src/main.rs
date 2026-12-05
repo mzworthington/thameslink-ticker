@@ -318,7 +318,7 @@ mod firmware {
 
             let mut tls_read_buf = [0_u8; 16_384];
             let mut tls_write_buf = [0_u8; 16_384];
-            let mut rx_buf = [0_u8; 4096];
+            let mut rx_buf = [0_u8; 8192];
             let display_tx = DISPLAY_WATCH.sender();
 
             loop {
@@ -334,16 +334,20 @@ mod firmware {
                 match poll_once(&mut client, auth_header.as_str(), &mut rx_buf).await {
                     Ok(payload) => {
                         LAST_POLL_OK.store(true, Ordering::Relaxed);
+                        let evaluated = payload.evaluate();
                         let display_state = DisplayState::from_payload(&payload);
                         log::info!(
-                            "edge ok: active={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
+                            "edge ok: active={} services={} hhe={} lbg={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
                             payload.active,
+                            payload.services.len(),
+                            payload.hhe_weather.len(),
+                            payload.lbg_weather.len(),
                             display_state.is_blank(),
-                            payload.train.status,
-                            payload.train.line1.as_str(),
-                            payload.train.line2.as_str(),
-                            payload.weather.alert,
-                            payload.weather.summary.as_str(),
+                            evaluated.train.status,
+                            evaluated.train.line1.as_str(),
+                            evaluated.train.line2.as_str(),
+                            evaluated.weather.alert,
+                            evaluated.weather.summary.as_str(),
                         );
                         *LATEST_POLLED_STATE.lock().await = display_state.clone();
                         display_tx.send(display_state);

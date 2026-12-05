@@ -38,7 +38,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Snapshot for the matrix (active or inactive).
+          description: Raw upstream snapshot (train departures + HHE/LBG hourly weather) for on-device evaluation.
           headers:
             Cache-Control:
               description: Edge cache hint for the device poller.
@@ -59,57 +59,75 @@ paths:
                   summary: Outside commute window or forced quiet
                   value:
                     active: false
-                    train:
-                      status: inactive
-                      line1: ""
-                      line2: ""
-                    weather:
-                      alert: false
-                      summary: ""
+                    train_feed_ok: true
+                    services: []
+                    hhe_weather: []
+                    lbg_weather: []
                 minorDelay:
                   summary: Amber delay with next healthy TL
                   value:
                     active: true
-                    train:
-                      status: minor
-                      line1: "07:42 +12m"
-                      line2: "NEXT 07:54"
-                    weather:
-                      alert: false
-                      summary: ""
+                    train_feed_ok: true
+                    services:
+                      - atoc_code: "TL"
+                        booked_departure: "0742"
+                        realtime_departure: "0754"
+                        cancelled: false
+                        delayed: false
+                      - atoc_code: "TL"
+                        booked_departure: "0754"
+                        realtime_departure: "0754"
+                        cancelled: false
+                        delayed: false
+                    hhe_weather: []
+                    lbg_weather: []
                 disruptedWithRain:
                   summary: Cancelled service plus rain cue
                   value:
                     active: true
-                    train:
-                      status: disrupted
-                      line1: "07:42 CANC"
-                      line2: "NEXT 08:02"
-                    weather:
-                      alert: true
-                      summary: "RAIN 17:00"
+                    train_feed_ok: true
+                    services:
+                      - atoc_code: "TL"
+                        booked_departure: "0742"
+                        realtime_departure: null
+                        cancelled: true
+                        delayed: false
+                      - atoc_code: "TL"
+                        booked_departure: "0802"
+                        realtime_departure: "0802"
+                        cancelled: false
+                        delayed: false
+                    hhe_weather:
+                      - hour: 17
+                        temperature_c: 12.0
+                        precipitation_probability: 80
+                        precipitation_mm: 1.5
+                    lbg_weather: []
                 weatherOnly:
                   summary: Trains ok, frost or rain cue only
                   value:
                     active: true
-                    train:
-                      status: ok
-                      line1: ""
-                      line2: ""
-                    weather:
-                      alert: true
-                      summary: "1C FROST"
+                    train_feed_ok: true
+                    services:
+                      - atoc_code: "TL"
+                        booked_departure: "0742"
+                        realtime_departure: "0742"
+                        cancelled: false
+                        delayed: false
+                    hhe_weather:
+                      - hour: 7
+                        temperature_c: 1.0
+                        precipitation_probability: 10
+                        precipitation_mm: 0.0
+                    lbg_weather: []
                 feedError:
                   summary: Degraded train cue when upstream fails
                   value:
                     active: true
-                    train:
-                      status: disrupted
-                      line1: "FEED ERROR"
-                      line2: "CHECK APP"
-                    weather:
-                      alert: false
-                      summary: ""
+                    train_feed_ok: false
+                    services: []
+                    hhe_weather: []
+                    lbg_weather: []
         "401":
           description: Missing or invalid Bearer token. Upstream APIs are not contacted.
           headers:
@@ -206,21 +224,77 @@ components:
         cancelled:
           type: boolean
 
+    ServiceSnapshot:
+      type: object
+      additionalProperties: false
+      required: [atoc_code, booked_departure, cancelled, delayed]
+      properties:
+        atoc_code:
+          type: string
+          maxLength: 8
+          example: "TL"
+        booked_departure:
+          type: string
+          maxLength: 8
+          example: "0742"
+        realtime_departure:
+          type: [string, "null"]
+          maxLength: 8
+          example: "0754"
+        cancelled:
+          type: boolean
+        delayed:
+          type: boolean
+
+    HourlyWeather:
+      type: object
+      additionalProperties: false
+      required: [hour, temperature_c, precipitation_probability, precipitation_mm]
+      properties:
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        temperature_c:
+          type: number
+        precipitation_probability:
+          type: integer
+          minimum: 0
+          maximum: 100
+        precipitation_mm:
+          type: number
+
     TickerPayload:
       type: object
       additionalProperties: false
-      required: [active, train, weather]
+      required: [active, train_feed_ok, services, hhe_weather, lbg_weather]
       properties:
         active:
           type: boolean
           description: |
             True for live edge responses; false when the Pico synthesizes an
-            inactive state outside the commute window. The device stays dark when
-            `active` is false, or when train is `ok` and weather.alert is false.
-        train:
-          $ref: "#/components/schemas/TrainInfo"
-        weather:
-          $ref: "#/components/schemas/WeatherInfo"
+            inactive state outside the commute window.
+        train_feed_ok:
+          type: boolean
+          description: False when upstream Rail Data Marketplace fetch or parse failed.
+        services:
+          type: array
+          maxItems: 16
+          description: Raw departure board snapshots for on-device Thameslink evaluation.
+          items:
+            $ref: "#/components/schemas/ServiceSnapshot"
+        hhe_weather:
+          type: array
+          maxItems: 24
+          description: Hourly weather forecast samples for Haywards Heath (HHE).
+          items:
+            $ref: "#/components/schemas/HourlyWeather"
+        lbg_weather:
+          type: array
+          maxItems: 24
+          description: Hourly weather forecast samples for London Bridge (LBG).
+          items:
+            $ref: "#/components/schemas/HourlyWeather"
         departures:
           type: array
           maxItems: 4

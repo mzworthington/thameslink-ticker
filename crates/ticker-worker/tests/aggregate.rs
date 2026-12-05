@@ -1,29 +1,12 @@
-use ticker_protocol::{
-    evaluate_thameslink_services, evaluate_weather_windows, HourlyWeather, ServiceSnapshot,
-    TrainSeverity,
-};
+use ticker_protocol::{HourlyWeather, ServiceSnapshot, TrainSeverity};
 use ticker_worker::aggregate_ticker_payload;
 
 #[test]
-fn aggregates_minor_delay_and_rain_into_active_payload() {
+fn aggregates_raw_services_and_weather_into_active_payload() {
     let services = [
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0742",
-            realtime_departure: Some("0754"),
-            cancelled: false,
-            delayed: false,
-        },
-        ServiceSnapshot {
-            atoc_code: "TL",
-            booked_departure: "0757",
-            realtime_departure: Some("0757"),
-            cancelled: false,
-            delayed: false,
-        },
+        ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
+        ServiceSnapshot::new("TL", "0757", Some("0757"), false, false),
     ];
-    let (train, _) = evaluate_thameslink_services(&services);
-    assert_eq!(train.status, TrainSeverity::Minor);
 
     let hours = [HourlyWeather {
         hour: 17,
@@ -31,25 +14,26 @@ fn aggregates_minor_delay_and_rain_into_active_payload() {
         precipitation_probability: 60,
         precipitation_mm: 0.5,
     }];
-    let weather = evaluate_weather_windows(&hours, &hours);
 
-    let payload = aggregate_ticker_payload(true, train, weather);
+    let payload = aggregate_ticker_payload(true, true, &services, &hours, &hours);
     assert!(payload.active);
-    assert_eq!(payload.train.status, TrainSeverity::Minor);
-    assert_eq!(payload.train.line1.as_str(), "07:42 +12m");
-    assert!(payload.weather.alert);
-    assert_eq!(payload.weather.summary.as_str(), "RAIN 17:00");
+    assert!(payload.train_feed_ok);
+    assert_eq!(payload.services.len(), 2);
+    assert_eq!(payload.hhe_weather.len(), 1);
+    assert_eq!(payload.lbg_weather.len(), 1);
+
+    let evaluated = payload.evaluate();
+    assert_eq!(evaluated.train.status, TrainSeverity::Minor);
+    assert_eq!(evaluated.train.line1.as_str(), "07:42 +12m");
+    assert!(evaluated.weather.alert);
+    assert_eq!(evaluated.weather.summary.as_str(), "RAIN 17:00");
 }
 
 #[test]
 fn inactive_gate_returns_quiet_payload() {
-    let payload = aggregate_ticker_payload(
-        false,
-        ticker_protocol::TrainInfo::clear(TrainSeverity::Ok),
-        ticker_protocol::WeatherInfo::none(),
-    );
+    let payload = aggregate_ticker_payload(false, true, &[], &[], &[]);
     assert!(!payload.active);
-    assert_eq!(payload.train.status, TrainSeverity::Inactive);
+    assert_eq!(payload.evaluate().train.status, TrainSeverity::Inactive);
 }
 
 #[test]

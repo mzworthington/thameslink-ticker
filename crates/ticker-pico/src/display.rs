@@ -84,16 +84,17 @@ impl DisplayState {
             && self.weather_summary.is_none()
     }
 
-    /// Map a wire payload onto display intent per the visual map.
+    /// Evaluate raw wire data and map onto display intent per the visual map.
     #[must_use]
     pub fn from_payload(payload: &TickerPayload) -> Self {
-        let weather_summary = if payload.weather.alert {
-            Some(payload.weather.summary.clone())
+        let evaluated = payload.evaluate();
+        let weather_summary = if evaluated.weather.alert {
+            Some(evaluated.weather.summary)
         } else {
             None
         };
 
-        let border = match payload.train.status {
+        let border = match evaluated.train.status {
             TrainSeverity::Minor => Some(BorderStyle {
                 width_px: 1,
                 color: Rgb8::AMBER,
@@ -106,7 +107,7 @@ impl DisplayState {
         };
 
         let show_train_lines = matches!(
-            payload.train.status,
+            evaluated.train.status,
             TrainSeverity::Minor | TrainSeverity::Disrupted
         );
 
@@ -117,12 +118,12 @@ impl DisplayState {
         Self {
             border,
             line1: if show_train_lines {
-                payload.train.line1.clone()
+                evaluated.train.line1
             } else {
                 DisplayLine::empty()
             },
             line2: if show_train_lines {
-                payload.train.line2.clone()
+                evaluated.train.line2
             } else {
                 DisplayLine::empty()
             },

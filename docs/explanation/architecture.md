@@ -55,7 +55,7 @@ C4Container
 
 ## Hexagonal shape
 
-Driving adapters enter through Bearer auth at the edge, while the Pico firmware gates its own polling to the commute window. Domain rules stay free of HTTP, Wi-Fi, and PIO.
+Driving adapters enter through Bearer auth at the edge, while the Pico exposes a host-tested commute-window gate (`poll_edge_in_window`; `main.rs` currently polls every 60 s until RTC/SNTP sync is wired in). Domain rules stay free of HTTP, Wi-Fi, and GPIO/PIO.
 
 ```mermaid
 flowchart TB
@@ -81,7 +81,7 @@ flowchart TB
     RDM["Rail Data Marketplace LDBWS JSON"]
     OM["Open-Meteo forecast"]
     AE["Analytics Engine"]
-    HUB75["PIO HUB75"]
+    HUB75["Core 1 GPIO HUB75"]
   end
 
   HTTP --> AUTH --> WINDOW --> AGG

@@ -2,33 +2,68 @@
 
 use core::fmt::Write;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{DisplayLine, TrainInfo, TrainSeverity};
 
-type Flagged<'a> = (&'a ServiceSnapshot<'a>, TrainSeverity, Option<u32>);
+type Flagged<'a> = (&'a ServiceSnapshot, TrainSeverity, Option<u32>);
+
+/// Fixed-capacity short wire token for operator codes and `HHMM` times.
+pub type ShortToken = heapless::String<8>;
+
+fn short_token(input: &str) -> ShortToken {
+    let mut out = ShortToken::new();
+    for ch in input.chars().take(8) {
+        if out.push(ch).is_err() {
+            break;
+        }
+    }
+    out
+}
 
 /// One departure snapshot after anti-corruption mapping from an upstream feed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ServiceSnapshot<'a> {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServiceSnapshot {
     /// Operator code (`TL` for Thameslink, `SN` for Southern, …).
-    pub atoc_code: &'a str,
+    pub atoc_code: ShortToken,
     /// Booked departure as `HHMM` (four digits).
-    pub booked_departure: &'a str,
+    pub booked_departure: ShortToken,
     /// Live departure as `HHMM`, when known.
-    pub realtime_departure: Option<&'a str>,
+    pub realtime_departure: Option<ShortToken>,
     /// True when the service is cancelled.
     pub cancelled: bool,
     /// True when the feed reports an unquantified delay (e.g. LDBWS `etd: "Delayed"`).
     pub delayed: bool,
 }
 
+impl ServiceSnapshot {
+    /// Construct a snapshot from string slices, truncating tokens cleanly.
+    #[must_use]
+    pub fn new(
+        atoc_code: &str,
+        booked_departure: &str,
+        realtime_departure: Option<&str>,
+        cancelled: bool,
+        delayed: bool,
+    ) -> Self {
+        Self {
+            atoc_code: short_token(atoc_code),
+            booked_departure: short_token(booked_departure),
+            realtime_departure: realtime_departure.map(short_token),
+            cancelled,
+            delayed,
+        }
+    }
+}
+
 /// Evaluate up to the next four Thameslink services.
 ///
 /// Returns display lines plus the flagged delay in whole minutes (0 when ok).
 #[must_use]
-pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainInfo, u32) {
-    let tl: heapless::Vec<&ServiceSnapshot<'_>, 4> = services
+pub fn evaluate_thameslink_services(services: &[ServiceSnapshot]) -> (TrainInfo, u32) {
+    let tl: heapless::Vec<&ServiceSnapshot, 4> = services
         .iter()
-        .filter(|s| s.atoc_code == "TL")
+        .filter(|s| s.atoc_code.as_str() == "TL")
         .take(4)
         .collect();
 
@@ -36,7 +71,10 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
     let mut next_healthy: Option<&str> = None;
 
     for svc in tl {
-        let delay = compute_delay_mins(svc.booked_departure, svc.realtime_departure);
+        let delay = compute_delay_mins(
+            svc.booked_departure.as_str(),
+            svc.realtime_departure.as_deref(),
+        );
         let severity = classify_service(svc.cancelled, svc.delayed, delay);
 
         if severity != TrainSeverity::Ok && flagged.is_none() {
@@ -45,7 +83,7 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
             && next_healthy.is_none()
             && svc.booked_departure.len() == 4
         {
-            next_healthy = Some(svc.booked_departure);
+            next_healthy = Some(svc.booked_departure.as_str());
         }
     }
 
@@ -54,7 +92,7 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot<'_>]) -> (TrainI
     };
 
     let mut line1 = DisplayLine::empty();
-    let hhmm = format_hhmm(svc.booked_departure);
+    let hhmm = format_hhmm(svc.booked_departure.as_str());
     if svc.cancelled {
         let _ = write!(line1, "{} CANC", hhmm.as_str());
     } else if let Some(d) = delay {
