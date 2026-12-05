@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .card { fill: #161b22; stroke: #30363d; stroke-width: 1.5; rx: 10; }
+      .title { fill: #f0f6fc; font-size: 20px; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .subtitle { fill: #8b949e; font-size: 13px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .hdr { fill: #e6edf3; font-size: 14px; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .lbl { fill: #c9d1d9; font-size: 11.5px; }
+      .lbl-dim { fill: #6e7681; font-size: 11px; }
+      .lbl-bold { fill: #f0f6fc; font-size: 11.5px; font-weight: 700; }
+      .pin-unused { fill: #21262d; stroke: #484f58; stroke-width: 1; }
+      .pin-gnd { fill: #30363d; stroke: #8b949e; stroke-width: 1.5; }
+      .pin-pwr { fill: #5c1916; stroke: #f85149; stroke-width: 1.5; }
+      .pin-rgb1 { fill: #1c355e; stroke: #58a6ff; stroke-width: 1.5; }
+      .pin-rgb2 { fill: #123b2c; stroke: #3fb950; stroke-width: 1.5; }
+      .pin-addr { fill: #3b2e13; stroke: #d29922; stroke-width: 1.5; }
+      .pin-ctrl { fill: #371e4c; stroke: #bc8cff; stroke-width: 1.5; }
+      .pin-btn { fill: #4a2335; stroke: #f778ba; stroke-width: 1.5; }
+      .wire { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .w-r { stroke: #f85149; }
+      .w-g { stroke: #3fb950; }
+      .w-b { stroke: #58a6ff; }
+      .w-addr { stroke: #d29922; }
+      .w-ctrl { stroke: #bc8cff; }
+      .w-gnd { stroke: #8b949e; stroke-dasharray: 4 3; }
+      .w-pwr { stroke: #ff7b72; stroke-width: 3; }
+      .w-btn { stroke: #f778ba; }
+      .warn-box { fill: #2c1517; stroke: #f85149; stroke-width: 1.2; rx: 6; }
+      .warn-txt { fill: #ffa198; font-size: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1120" height="760"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="title">Thameslink Ticker — Pico 2 W to 64×32 HUB75 Matrix Wiring</text>
+  <text x="32" y="58" class="subtitle">Pin mapping from crates/ticker-pico/src/main.rs · Adafruit ADA2278 (1/16 scan) · Shared 5 V power rail</text>
+
+  <!-- Legend -->
+  <g transform="translate(32, 74)">
+    <rect x="0" y="0" width="12" height="12" rx="2" class="pin-rgb1"/>
+    <text x="18" y="10" class="lbl">Upper RGB (R1/G1/B1)</text>
+    <rect x="170" y="0" width="12" height="12" rx="2" class="pin-rgb2"/>
+    <text x="188" y="10" class="lbl">Lower RGB (R2/G2/B2)</text>
+    <rect x="340" y="0" width="12" height="12" rx="2" class="pin-addr"/>
+    <text x="358" y="10" class="lbl">Row Addr (A/B/C/D)</text>
+    <rect x="500" y="0" width="12" height="12" rx="2" class="pin-ctrl"/>
+    <text x="518" y="10" class="lbl">Control (CLK/LAT/OE)</text>
+    <rect x="668" y="0" width="12" height="12" rx="2" class="pin-btn"/>
+    <text x="686" y="10" class="lbl">Button (GP15)</text>
+    <rect x="795" y="0" width="12" height="12" rx="2" class="pin-pwr"/>
+    <text x="813" y="10" class="lbl">5V Rail</text>
+    <rect x="880" y="0" width="12" height="12" rx="2" class="pin-gnd"/>
+    <text x="898" y="10" class="lbl">GND</text>
+  </g>
+
+  <!-- LEFT: HUB75 16-pin IDC Connector -->
+  <rect x="32" y="106" width="320" height="400" class="card"/>
+  <text x="52" y="134" class="hdr">HUB75 16-Pin IDC (Matrix Input)</text>
+  <text x="52" y="152" class="subtitle">Looking into shrouded socket · Key/notch on left</text>
+
+  <!-- Shrouded Socket Body -->
+  <rect x="116" y="172" width="152" height="296" rx="6" fill="#0d1117" stroke="#6e7681" stroke-width="2"/>
+  <!-- Key notch on left -->
+  <rect x="108" y="294" width="10" height="52" fill="#0d1117" stroke="#6e7681" stroke-width="2"/>
+  <text x="88" y="324" class="lbl-dim" text-anchor="end">KEY</text>
+
+  <!-- HUB75 Pins (Rows 1..8, y = 196 + i*34) -->
+  <!-- Row 1: 1 R1 | 2 G1 -->
+  <circle cx="152" cy="196" r="10" class="pin-rgb1"/><text x="152" y="200" class="lbl-bold" text-anchor="middle">1</text>
+  <text x="102" y="200" class="lbl-bold" text-anchor="end">R1 → GP2</text>
+  <circle cx="232" cy="196" r="10" class="pin-rgb1"/><text x="232" y="200" class="lbl-bold" text-anchor="middle">2</text>
+  <text x="282" y="200" class="lbl-bold">G1 → GP3</text>
+
+  <!-- Row 2: 3 B1 | 4 GND -->
+  <circle cx="152" cy="230" r="10" class="pin-rgb1"/><text x="152" y="234" class="lbl-bold" text-anchor="middle">3</text>
+  <text x="102" y="234" class="lbl-bold" text-anchor="end">B1 → GP4</text>
+  <circle cx="232" cy="230" r="10" class="pin-gnd"/><text x="232" y="234" class="lbl-bold" text-anchor="middle">4</text>
+  <text x="282" y="234" class="lbl">GND</text>
+
+  <!-- Row 3: 5 R2 | 6 G2 -->
+  <circle cx="152" cy="264" r="10" class="pin-rgb2"/><text x="152" y="268" class="lbl-bold" text-anchor="middle">5</text>
+  <text x="102" y="268" class="lbl-bold" text-anchor="end">R2 → GP5</text>
+  <circle cx="232" cy="264" r="10" class="pin-rgb2"/><text x="232" y="268" class="lbl-bold" text-anchor="middle">6</text>
+  <text x="282" y="268" class="lbl-bold">G2 → GP8</text>
+
+  <!-- Row 4: 7 B2 | 8 E (N/C) -->
+  <circle cx="152" cy="298" r="10" class="pin-rgb2"/><text x="152" y="302" class="lbl-bold" text-anchor="middle">7</text>
+  <text x="102" y="302" class="lbl-bold" text-anchor="end">B2 → GP9</text>
+  <circle cx="232" cy="298" r="10" class="pin-unused"/><text x="232" y="302" class="lbl-dim" text-anchor="middle">8</text>
+  <text x="282" y="302" class="lbl-dim">E (N/C)</text>
+
+  <!-- Row 5: 9 A | 10 B -->
+  <circle cx="152" cy="332" r="10" class="pin-addr"/><text x="152" y="336" class="lbl-bold" text-anchor="middle">9</text>
+  <text x="102" y="336" class="lbl-bold" text-anchor="end">A → GP10</text>
+  <circle cx="232" cy="332" r="10" class="pin-addr"/><text x="232" y="336" class="lbl-bold" text-anchor="middle">10</text>
+  <text x="282" y="336" class="lbl-bold">B → GP16</text>
+
+  <!-- Row 6: 11 C | 12 D -->
+  <circle cx="152" cy="366" r="10" class="pin-addr"/><text x="152" y="370" class="lbl-bold" text-anchor="middle">11</text>
+  <text x="102" y="370" class="lbl-bold" text-anchor="end">C → GP18</text>
+  <circle cx="232" cy="366" r="10" class="pin-addr"/><text x="232" y="370" class="lbl-bold" text-anchor="middle">12</text>
+  <text x="282" y="370" class="lbl-bold">D → GP20</text>
+
+  <!-- Row 7: 13 CLK | 14 LAT -->
+  <circle cx="152" cy="400" r="10" class="pin-ctrl"/><text x="152" y="404" class="lbl-bold" text-anchor="middle">13</text>
+  <text x="102" y="404" class="lbl-bold" text-anchor="end">CLK → GP11</text>
+  <circle cx="232" cy="400" r="10" class="pin-ctrl"/><text x="232" y="404" class="lbl-bold" text-anchor="middle">14</text>
+  <text x="282" y="404" class="lbl-bold">LAT → GP12</text>
+
+  <!-- Row 8: 15 OE | 16 GND -->
+  <circle cx="152" cy="434" r="10" class="pin-ctrl"/><text x="152" y="438" class="lbl-bold" text-anchor="middle">15</text>
+  <text x="102" y="438" class="lbl-bold" text-anchor="end">OE → GP13</text>
+  <circle cx="232" cy="434" r="10" class="pin-gnd"/><text x="232" y="438" class="lbl-bold" text-anchor="middle">16</text>
+  <text x="282" y="438" class="lbl">GND</text>
+
+  <text x="52" y="492" class="lbl-dim">Pin 8 (E) stays disconnected on 1/16-scan 64×32 panels.</text>
+
+  <!-- BOTTOM LEFT: Power & Button Card -->
+  <rect x="32" y="524" width="320" height="210" class="card"/>
+  <text x="52" y="552" class="hdr">5 V Power Rail &amp; Diagnostic Button</text>
+  <text x="52" y="574" class="lbl-bold">5 V PSU (5.1 V 3 A) → 2.1 mm Screw Terminal</text>
+  <text x="52" y="594" class="lbl">• +5 V → Matrix spade (+5V) &amp; Pico Pin 39 (VSYS)</text>
+  <text x="52" y="612" class="lbl">• GND  → Matrix spade (GND) &amp; Pico Pin 38 (GND)</text>
+
+  <text x="52" y="644" class="lbl-bold">6 mm Tactile Button (Diagnostic Flash)</text>
+  <text x="52" y="664" class="lbl">• Leg 1 → Pico Pin 20 (GP15, internal Pull-Up)</text>
+  <text x="52" y="682" class="lbl">• Leg 2 → Pico Pin 18 (GND)</text>
+
+  <rect x="48" y="694" width="288" height="28" class="warn-box"/>
+  <text x="192" y="712" class="warn-txt" text-anchor="middle">Wire 5 V to VSYS (Pin 39) — never to 3V3 (Pin 36)</text>
+
+  <!-- RIGHT: Raspberry Pi Pico 2 W 40-pin Header -->
+  <rect x="400" y="106" width="688" height="628" class="card"/>
+  <text x="744" y="134" class="hdr" text-anchor="middle">Raspberry Pi Pico 2 W (RP2350) — Top View</text>
+  <text x="744" y="152" class="subtitle" text-anchor="middle">USB-C / Micro-USB port at top · Physical pins 1–20 left, 21–40 right</text>
+
+  <!-- Pico PCB -->
+  <rect x="644" y="170" width="200" height="538" rx="8" fill="#103824" stroke="#2ea043" stroke-width="2"/>
+  <!-- USB port at top -->
+  <rect x="714" y="162" width="60" height="22" rx="3" fill="#8b949e" stroke="#c9d1d9" stroke-width="1.5"/>
+  <text x="744" y="177" fill="#0d1117" font-size="10" font-weight="700" text-anchor="middle">USB</text>
+  <!-- CYW43 & RP2350 markings -->
+  <rect x="706" y="210" width="76" height="58" rx="4" fill="#30363d" stroke="#6e7681"/>
+  <text x="744" y="243" class="lbl-dim" text-anchor="middle">CYW43</text>
+  <rect x="712" y="340" width="64" height="64" rx="4" fill="#21262d" stroke="#6e7681"/>
+  <text x="744" y="376" class="lbl-dim" text-anchor="middle">RP2350</text>
+
+  <!-- Pico Left Side Pins 1..20 (y = 196 + i*25.5) -->
+  <!-- 1: GP0 -->
+  <circle cx="662" cy="196" r="8" class="pin-unused"/><text x="680" y="200" class="lbl-dim">1 GP0</text>
+  <!-- 2: GP1 -->
+  <circle cx="662" cy="221" r="8" class="pin-unused"/><text x="680" y="225" class="lbl-dim">2 GP1</text>
+  <!-- 3: GND -->
+  <circle cx="662" cy="246" r="8" class="pin-gnd"/><text x="680" y="250" class="lbl">3 GND</text>
+  <text x="634" y="250" class="lbl" text-anchor="end">HUB75 Pin 4 (GND)</text>
+  <!-- 4: GP2 -> R1 -->
+  <circle cx="662" cy="271" r="8" class="pin-rgb1"/><text x="680" y="275" class="lbl-bold">4 GP2</text>
+  <text x="634" y="275" class="lbl-bold" fill="#ff7b72" text-anchor="end">← HUB75 Pin 1 (R1)</text>
+  <!-- 5: GP3 -> G1 -->
+  <circle cx="662" cy="296" r="8" class="pin-rgb1"/><text x="680" y="300" class="lbl-bold">5 GP3</text>
+  <text x="634" y="300" class="lbl-bold" fill="#7ee787" text-anchor="end">← HUB75 Pin 2 (G1)</text>
+  <!-- 6: GP4 -> B1 -->
+  <circle cx="662" cy="321" r="8" class="pin-rgb1"/><text x="680" y="325" class="lbl-bold">6 GP4</text>
+  <text x="634" y="325" class="lbl-bold" fill="#79c0ff" text-anchor="end">← HUB75 Pin 3 (B1)</text>
+  <!-- 7: GP5 -> R2 -->
+  <circle cx="662" cy="346" r="8" class="pin-rgb2"/><text x="680" y="350" class="lbl-bold">7 GP5</text>
+  <text x="634" y="350" class="lbl-bold" fill="#ff7b72" text-anchor="end">← HUB75 Pin 5 (R2)</text>
+  <!-- 8: GND -->
+  <circle cx="662" cy="371" r="8" class="pin-gnd"/><text x="680" y="375" class="lbl">8 GND</text>
+  <text x="634" y="375" class="lbl" text-anchor="end">HUB75 Pin 16 (GND)</text>
+  <!-- 9: GP6 -->
+  <circle cx="662" cy="396" r="8" class="pin-unused"/><text x="680" y="400" class="lbl-dim">9 GP6</text>
+  <!-- 10: GP7 -->
+  <circle cx="662" cy="421" r="8" class="pin-unused"/><text x="680" y="425" class="lbl-dim">10 GP7</text>
+  <!-- 11: GP8 -> G2 -->
+  <circle cx="662" cy="446" r="8" class="pin-rgb2"/><text x="680" y="450" class="lbl-bold">11 GP8</text>
+  <text x="634" y="450" class="lbl-bold" fill="#7ee787" text-anchor="end">← HUB75 Pin 6 (G2)</text>
+  <!-- 12: GP9 -> B2 -->
+  <circle cx="662" cy="471" r="8" class="pin-rgb2"/><text x="680" y="475" class="lbl-bold">12 GP9</text>
+  <text x="634" y="475" class="lbl-bold" fill="#79c0ff" text-anchor="end">← HUB75 Pin 7 (B2)</text>
+  <!-- 13: GND -->
+  <circle cx="662" cy="496" r="8" class="pin-gnd"/><text x="680" y="500" class="lbl-dim">13 GND</text>
+  <!-- 14: GP10 -> A -->
+  <circle cx="662" cy="521" r="8" class="pin-addr"/><text x="680" y="525" class="lbl-bold">14 GP10</text>
+  <text x="634" y="525" class="lbl-bold" fill="#e3b341" text-anchor="end">← HUB75 Pin 9 (A)</text>
+  <!-- 15: GP11 -> CLK -->
+  <circle cx="662" cy="546" r="8" class="pin-ctrl"/><text x="680" y="550" class="lbl-bold">15 GP11</text>
+  <text x="634" y="550" class="lbl-bold" fill="#d2a8ff" text-anchor="end">← HUB75 Pin 13 (CLK)</text>
+  <!-- 16: GP12 -> LAT -->
+  <circle cx="662" cy="571" r="8" class="pin-ctrl"/><text x="680" y="575" class="lbl-bold">16 GP12</text>
+  <text x="634" y="575" class="lbl-bold" fill="#d2a8ff" text-anchor="end">← HUB75 Pin 14 (LAT)</text>
+  <!-- 17: GP13 -> OE -->
+  <circle cx="662" cy="596" r="8" class="pin-ctrl"/><text x="680" y="600" class="lbl-bold">17 GP13</text>
+  <text x="634" y="600" class="lbl-bold" fill="#d2a8ff" text-anchor="end">← HUB75 Pin 15 (OE)</text>
+  <!-- 18: GND -->
+  <circle cx="662" cy="621" r="8" class="pin-gnd"/><text x="680" y="625" class="lbl">18 GND</text>
+  <text x="634" y="625" class="lbl" text-anchor="end">← Button Leg 2</text>
+  <!-- 19: GP14 -->
+  <circle cx="662" cy="646" r="8" class="pin-unused"/><text x="680" y="650" class="lbl-dim">19 GP14</text>
+  <!-- 20: GP15 -> BTN -->
+  <circle cx="662" cy="671" r="8" class="pin-btn"/><text x="680" y="675" class="lbl-bold">20 GP15</text>
+  <text x="634" y="675" class="lbl-bold" fill="#f778ba" text-anchor="end">← Button Leg 1 (BTN)</text>
+
+  <!-- Pico Right Side Pins 40..21 (top to bottom, matching physical layout) -->
+  <!-- 40: VBUS -->
+  <circle cx="826" cy="196" r="8" class="pin-unused"/><text x="808" y="200" class="lbl-dim" text-anchor="end">VBUS 40</text>
+  <!-- 39: VSYS -->
+  <circle cx="826" cy="221" r="8" class="pin-pwr"/><text x="808" y="225" class="lbl-bold" text-anchor="end">VSYS 39</text>
+  <text x="854" y="225" class="lbl-bold" fill="#ff7b72">← +5 V PSU Rail</text>
+  <!-- 38: GND -->
+  <circle cx="826" cy="246" r="8" class="pin-gnd"/><text x="808" y="250" class="lbl" text-anchor="end">GND 38</text>
+  <text x="854" y="250" class="lbl">← PSU GND</text>
+  <!-- 37: 3V3_EN -->
+  <circle cx="826" cy="271" r="8" class="pin-unused"/><text x="808" y="275" class="lbl-dim" text-anchor="end">3V3_EN 37</text>
+  <!-- 36: 3V3 -->
+  <circle cx="826" cy="296" r="8" class="pin-unused"/><text x="808" y="300" class="lbl-dim" text-anchor="end">3V3 36</text>
+  <text x="854" y="300" class="lbl-dim">(Do not feed 5 V here)</text>
+  <!-- 35: ADC_VREF -->
+  <circle cx="826" cy="321" r="8" class="pin-unused"/><text x="808" y="325" class="lbl-dim" text-anchor="end">VREF 35</text>
+  <!-- 34: GP28 -->
+  <circle cx="826" cy="346" r="8" class="pin-unused"/><text x="808" y="350" class="lbl-dim" text-anchor="end">GP28 34</text>
+  <!-- 33: GND -->
+  <circle cx="826" cy="371" r="8" class="pin-gnd"/><text x="808" y="375" class="lbl-dim" text-anchor="end">AGND 33</text>
+  <!-- 32: GP27 -->
+  <circle cx="826" cy="396" r="8" class="pin-unused"/><text x="808" y="400" class="lbl-dim" text-anchor="end">GP27 32</text>
+  <!-- 31: GP26 -->
+  <circle cx="826" cy="421" r="8" class="pin-unused"/><text x="808" y="425" class="lbl-dim" text-anchor="end">GP26 31</text>
+  <!-- 30: RUN -->
+  <circle cx="826" cy="446" r="8" class="pin-unused"/><text x="808" y="450" class="lbl-dim" text-anchor="end">RUN 30</text>
+  <!-- 29: GP22 -->
+  <circle cx="826" cy="471" r="8" class="pin-unused"/><text x="808" y="475" class="lbl-dim" text-anchor="end">GP22 29</text>
+  <!-- 28: GND -->
+  <circle cx="826" cy="496" r="8" class="pin-gnd"/><text x="808" y="500" class="lbl-dim" text-anchor="end">GND 28</text>
+  <!-- 27: GP21 -->
+  <circle cx="826" cy="521" r="8" class="pin-unused"/><text x="808" y="525" class="lbl-dim" text-anchor="end">GP21 27</text>
+  <!-- 26: GP20 -> D -->
+  <circle cx="826" cy="546" r="8" class="pin-addr"/><text x="808" y="550" class="lbl-bold" text-anchor="end">GP20 26</text>
+  <text x="854" y="550" class="lbl-bold" fill="#e3b341">← HUB75 Pin 12 (D)</text>
+  <!-- 25: GP19 -->
+  <circle cx="826" cy="571" r="8" class="pin-unused"/><text x="808" y="575" class="lbl-dim" text-anchor="end">GP19 25</text>
+  <!-- 24: GP18 -> C -->
+  <circle cx="826" cy="596" r="8" class="pin-addr"/><text x="808" y="600" class="lbl-bold" text-anchor="end">GP18 24</text>
+  <text x="854" y="600" class="lbl-bold" fill="#e3b341">← HUB75 Pin 11 (C)</text>
+  <!-- 23: GND -->
+  <circle cx="826" cy="621" r="8" class="pin-gnd"/><text x="808" y="625" class="lbl-dim" text-anchor="end">GND 23</text>
+  <!-- 22: GP17 -->
+  <circle cx="826" cy="646" r="8" class="pin-unused"/><text x="808" y="650" class="lbl-dim" text-anchor="end">GP17 22</text>
+  <!-- 21: GP16 -> B -->
+  <circle cx="826" cy="671" r="8" class="pin-addr"/><text x="808" y="675" class="lbl-bold" text-anchor="end">GP16 21</text>
+  <text x="854" y="675" class="lbl-bold" fill="#e3b341">← HUB75 Pin 10 (B)</text>
+</svg>

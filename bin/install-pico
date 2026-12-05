@@ -119,6 +119,14 @@ wait_for_bootsel_mount() {
   return 1
 }
 
+TMP_DIR=""
+
+cleanup() {
+  if [ -n "${TMP_DIR}" ]; then
+    rm -rf "${TMP_DIR}"
+  fi
+}
+
 main() {
   require_cmd curl
   require_cmd python3
@@ -127,9 +135,9 @@ main() {
   prompt_if_unset "WIFI_PASSWORD" "Wi-Fi password" 1
   prompt_if_unset "THAMESLINK_TICKER_API_KEY" "THAMESLINK_TICKER_API_KEY" 1
 
-  local tmp_dir uf2_file
-  tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "${tmp_dir}"' EXIT
+  local uf2_file
+  TMP_DIR="$(mktemp -d)"
+  trap cleanup EXIT
 
   if [ -n "${UF2_PATH:-}" ]; then
     [ -f "${UF2_PATH}" ] || die "UF2_PATH does not exist: ${UF2_PATH}"
@@ -139,7 +147,7 @@ main() {
     log "Fetching latest ticker-pico release from ${REPO}..."
     local uf2_url
     uf2_url="$(resolve_uf2_url)"
-    uf2_file="${tmp_dir}/ticker-pico.uf2"
+    uf2_file="${TMP_DIR}/ticker-pico.uf2"
     curl -fsSL -o "${uf2_file}" "${uf2_url}"
     log "Downloaded $(basename "${uf2_url}")"
   fi
