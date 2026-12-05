@@ -51,15 +51,6 @@ jobs:
       - name: Check Pico firmware target
         run: cargo check -p ticker-pico --target thumbv8m.main-none-eabihf
 
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "## Verify"
-            echo "- sha: \`$GITHUB_SHA\`"
-            echo "- fmt / clippy / test on host workspace crates"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   merge-gate:
     name: Merge gate
     runs-on: ubuntu-latest
@@ -126,7 +117,7 @@ jobs:
       - name: Install Rust + wasm
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown, thumbv8m.main-none-eabihf
+          targets: wasm32-unknown-unknown
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -181,15 +172,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Check firmware binary and changed paths
+      - name: Check changed paths
         id: gate
         run: |
-          if [ ! -f crates/ticker-pico/src/main.rs ]; then
-            echo "No crates/ticker-pico/src/main.rs yet; skipping Pico release."
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           LAST_TAG="$(git tag -l 'pico-v*' --sort=-v:refname | head -n1)"
           if [ "${{ github.event.inputs.force_release }}" = "true" ] || [ -z "$LAST_TAG" ]; then
             CHANGED="true"
@@ -236,7 +221,7 @@ jobs:
         run: |
           mkdir -p dist
           UF2="dist/ticker-pico-${{ steps.gate.outputs.tag }}.uf2"
-          picotool uf2 convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico "$UF2"
+          picotool uf2 convert --family rp2350-arm-s target/thumbv8m.main-none-eabihf/release/ticker-pico -t elf "$UF2"
           (cd dist && sha256sum "$(basename "$UF2")" > SHA256SUMS.txt)
 
       - name: Publish GitHub Release
