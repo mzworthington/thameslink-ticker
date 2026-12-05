@@ -2258,6 +2258,7 @@ dependencies = [
 name = "ticker-pico"
 version = "0.1.0"
 dependencies = [
+ "cortex-m",
  "cortex-m-rt",
  "cyw43",
  "cyw43-pio",
@@ -2270,6 +2271,7 @@ dependencies = [
  "heapless 0.8.0",
  "log",
  "panic-halt",
+ "rand_core",
  "reqwless",
  "serde-json-core",
  "static_cell",

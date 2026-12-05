@@ -30,6 +30,7 @@ mod firmware {
     use embassy_time::{Duration, Timer};
     use heapless::String;
     use panic_halt as _;
+    use rand_core::RngCore as _;
     use reqwless::client::{HttpClient, TlsConfig, TlsVerify};
     use reqwless::headers::ContentType;
     use reqwless::request::{Method, RequestBuilder as _};
@@ -97,8 +98,16 @@ mod firmware {
                     self.set_row_address(row);
 
                     for col in 0..FRAME_WIDTH {
-                        let top = fb.pixel(col, row);
-                        let bot = fb.pixel(col, row + HALF_ROWS);
+                        let top = fb
+                            .get(row)
+                            .and_then(|r| r.get(col))
+                            .copied()
+                            .unwrap_or_default();
+                        let bot = fb
+                            .get(row + HALF_ROWS)
+                            .and_then(|r| r.get(col))
+                            .copied()
+                            .unwrap_or_default();
                         self.r1.set_level(bit_level(top.r >= threshold));
                         self.g1.set_level(bit_level(top.g >= threshold));
                         self.b1.set_level(bit_level(top.b >= threshold));
@@ -159,35 +168,6 @@ mod firmware {
     #[embassy_executor::task]
     async fn net_task(mut runner: embassy_net::Runner<'static, cyw43::NetDriver<'static>>) -> ! {
         runner.run().await
-    }
-
-    #[embassy_executor::task]
-    async fn button_task(pin: AnyPin) {
-        let mut btn = Input::new(pin, Pull::Up);
-        let tx = DISPLAY_WATCH.sender();
-
-        loop {
-            btn.wait_for_falling_edge().await;
-            // Simple debounce before triggering diagnostic flash.
-            Timer::after_millis(40).await;
-            if btn.is_low() {
-                let outcome = if LAST_POLL_OK.load(Ordering::Relaxed) {
-                    Ok(())
-                } else {
-                    Err(EdgePollError::Transport)
-                };
-                log::info!(
-                    "button diagnostic triggered (last_poll_ok={})",
-                    outcome.is_ok()
-                );
-                tx.send(diagnostic_flash_for(outcome));
-                Timer::after_millis(u64::from(DIAGNOSTIC_FLASH_MS)).await;
-
-                let restored = LATEST_POLLED_STATE.lock().await.clone();
-                tx.send(restored);
-                btn.wait_for_rising_edge().await;
-            }
-        }
     }
 
     #[embassy_executor::task]

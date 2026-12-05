@@ -39,6 +39,7 @@ serde-json-core = { version = "0.6", default-features = false }
 ticker-protocol = { path = "../ticker-protocol" }
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+cortex-m = "0.7"
 cortex-m-rt = "0.7"
 cyw43 = "0.3"
 cyw43-pio = "0.4"
@@ -50,5 +51,6 @@ embassy-time = "0.4"
 embassy-usb-logger = "0.4"
 log = "0.4"
 panic-halt = "1.0"
+rand_core = { version = "0.6", default-features = false }
 reqwless = { version = "0.13", default-features = false, features = ["embedded-tls"] }
 static_cell = "2.1"
