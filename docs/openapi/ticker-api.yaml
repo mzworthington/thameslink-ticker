@@ -263,6 +263,11 @@ components:
           maximum: 100
         precipitation_mm:
           type: number
+        weather_code:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 99
+          description: WMO weather interpretation code from Open-Meteo.
 
     TickerPayload:
       type: object

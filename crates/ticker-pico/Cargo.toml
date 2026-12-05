@@ -6,6 +6,10 @@ license.workspace = true
 rust-version.workspace = true
 description = "RP2350 doorway matrix firmware (embassy-rp)"
 
+[features]
+default = []
+always-display = []
+
 [lints.rust]
 # RP2350 Boot ROM requires #[link_section = ".start_block"] on IMAGE_DEF, which rustc treats as unsafe.
 unsafe_code = "deny"

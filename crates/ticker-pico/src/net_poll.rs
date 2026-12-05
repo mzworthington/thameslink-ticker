@@ -135,7 +135,10 @@ async fn poll_loop(
             Ok(payload) => {
                 display.last_poll_ok.store(true, Ordering::Relaxed);
                 let evaluated = payload.evaluate();
-                let display_state = DisplayState::from_evaluated(&evaluated);
+                let mut display_state = DisplayState::from_evaluated(&evaluated);
+                if cfg!(feature = "always-display") && display_state.is_blank() {
+                    display_state = DisplayState::debug_fallback(&payload);
+                }
                 log::info!(
                     "edge ok: active={} services={} hhe={} lbg={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
                     payload.active,

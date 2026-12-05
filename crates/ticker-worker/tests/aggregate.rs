@@ -13,6 +13,7 @@ fn aggregates_raw_services_and_weather_into_active_payload() {
         temperature_c: 12.0,
         precipitation_probability: 60,
         precipitation_mm: 0.5,
+        weather_code: Some(61),
     }];
 
     let payload = aggregate_ticker_payload(true, true, &services, &hours, &hours);

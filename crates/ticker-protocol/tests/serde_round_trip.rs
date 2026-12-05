@@ -29,6 +29,7 @@ fn raw_payload_round_trips_and_evaluates() {
             temperature_c: 12.0,
             precipitation_probability: 80,
             precipitation_mm: 1.5,
+            weather_code: Some(63),
         })
         .unwrap();
 

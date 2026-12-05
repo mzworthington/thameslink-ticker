@@ -6,8 +6,12 @@ pub type Glyph5x7 = [u8; 5];
 /// Weather icon kind inferred from `weather.summary`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeatherIcon {
+    Sun,
+    Cloud,
     Rain,
     Frost,
+    Storm,
+    Fog,
 }
 
 /// Infer an 8×8 icon from a weather summary string.
@@ -17,16 +21,53 @@ pub fn detect_weather_icon(summary: &str) -> Option<WeatherIcon> {
         Some(WeatherIcon::Rain)
     } else if summary.contains("FROST") {
         Some(WeatherIcon::Frost)
+    } else if summary.contains("STORM") {
+        Some(WeatherIcon::Storm)
+    } else if summary.contains("FOG") {
+        Some(WeatherIcon::Fog)
+    } else if summary.contains("CLOUD") {
+        Some(WeatherIcon::Cloud)
+    } else if summary.contains("SUN") {
+        Some(WeatherIcon::Sun)
     } else {
         None
     }
 }
 
-/// Strip redundant `"RAIN "` prefix when an icon already communicates rain.
+/// Strip redundant condition prefix when an 8×8 icon already communicates it.
 #[must_use]
 pub fn weather_label_for_icon(summary: &str) -> &str {
-    summary.strip_prefix("RAIN ").unwrap_or(summary)
+    for prefix in ["RAIN ", "SUN ", "CLOUD ", "STORM ", "FOG "] {
+        if let Some(rest) = summary.strip_prefix(prefix) {
+            return rest;
+        }
+    }
+    summary
 }
+
+/// 8×8 pixel-art sun (`.` transparent, `y` amber/gold).
+pub const SUN_ICON_8X8: [&[u8; 8]; 8] = [
+    b"...y....",
+    b".y.y.y..",
+    b"..yyy...",
+    b"yyyyyyy.",
+    b"..yyy...",
+    b".y.y.y..",
+    b"...y....",
+    b"........",
+];
+
+/// 8×8 pixel-art overcast cloud (`.` transparent, `c` cloud, `w` highlight).
+pub const CLOUD_ICON_8X8: [&[u8; 8]; 8] = [
+    b"........",
+    b"..ccc...",
+    b".cwwwc..",
+    b"cccccc..",
+    b"cccccccc",
+    b".cccccc.",
+    b"........",
+    b"........",
+];
 
 /// 8×8 pixel-art rain cloud + drops (`.` transparent, `c` cloud, `b` raindrop).
 pub const RAIN_ICON_8X8: [&[u8; 8]; 8] = [
@@ -49,6 +90,30 @@ pub const FROST_ICON_8X8: [&[u8; 8]; 8] = [
     b"..ccc...",
     b".c.w.c..",
     b"...w....",
+    b"........",
+];
+
+/// 8×8 pixel-art thunderstorm cloud + bolt (`.` transparent, `c` cloud, `y` lightning).
+pub const STORM_ICON_8X8: [&[u8; 8]; 8] = [
+    b"..cccc..",
+    b".cccccc.",
+    b"cccccccc",
+    b"....yy..",
+    b"...yy...",
+    b"....yy..",
+    b"...y....",
+    b"........",
+];
+
+/// 8×8 pixel-art fog/mist bars (`.` transparent, `c` cloud, `w` white).
+pub const FOG_ICON_8X8: [&[u8; 8]; 8] = [
+    b"........",
+    b".cccccc.",
+    b"........",
+    b"wwwwwww.",
+    b"........",
+    b".cccccc.",
+    b"........",
     b"........",
 ];
 

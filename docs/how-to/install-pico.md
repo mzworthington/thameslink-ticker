@@ -61,3 +61,13 @@ screen /dev/cu.usbmodem* 115200
 ```
 
 *(Exit `screen` with `Ctrl-A`, then `K`, then `Y`.)*
+
+## Bench debugging: always-on display
+
+By default, the matrix stays black when trains and weather are normal. To keep the panel lit on the bench when no alerts are active (showing `HH:MM OK`, `BENCH DBG`, and the live weather icon + temperature with a 1px amber border, while still showing real alerts when active), build with `--features always-display`:
+
+```bash
+bws run -- cargo run -p ticker-pico --bin ticker-pico --release --features always-display --target thumbv8m.main-none-eabihf
+```
+
+You can also press the `GP15` diagnostic button at any time (in either mode) to flash `ALL CLEAR` or `AUTH/NET` for 2 seconds.

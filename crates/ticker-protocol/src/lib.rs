@@ -7,7 +7,7 @@ mod weather;
 
 pub use commute::{is_commute_window_uk, should_poll_commute, UkCivilTime, Weekday};
 pub use trains::{evaluate_thameslink_services, ServiceSnapshot, ShortToken};
-pub use weather::{evaluate_weather_windows, HourlyWeather};
+pub use weather::{evaluate_weather_windows, HourlyWeather, WeatherCondition};
 
 use core::fmt::{self, Write};
 use heapless::String;

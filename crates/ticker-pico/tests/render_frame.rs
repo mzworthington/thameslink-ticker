@@ -44,6 +44,7 @@ fn weather_only_paints_rain_icon_and_time_without_train_border() {
         temperature_c: 12.0,
         precipitation_probability: 80,
         precipitation_mm: 1.5,
+        weather_code: Some(63),
     }];
     let state =
         DisplayState::from_payload(&TickerPayload::from_slices(true, true, &[], &rain, &[]));
@@ -71,6 +72,7 @@ fn disrupted_with_frost_paints_crimson_border_and_frost_icon() {
         temperature_c: 1.0,
         precipitation_probability: 10,
         precipitation_mm: 0.0,
+        weather_code: Some(71),
     }];
     let state = DisplayState::from_payload(&TickerPayload::from_slices(
         true,
@@ -84,4 +86,37 @@ fn disrupted_with_frost_paints_crimson_border_and_frost_icon() {
     assert_eq!(frame[1][1], Rgb8::CRIMSON);
     assert_eq!(frame[21][7], Rgb8::WHITE);
     assert_eq!(frame[22][5], Rgb8::CYAN);
+}
+
+#[test]
+fn debug_fallback_renders_sun_cloud_storm_and_fog_icons() {
+    for (code, expected_px) in [
+        (0, (7, 21, Rgb8::AMBER)),
+        (3, (6, 22, Rgb8::CLOUD)),
+        (45, (6, 22, Rgb8::CLOUD)),
+        (95, (8, 24, Rgb8::AMBER)),
+    ] {
+        let weather = [HourlyWeather {
+            hour: 12,
+            temperature_c: 11.0,
+            precipitation_probability: 0,
+            precipitation_mm: 0.0,
+            weather_code: Some(code),
+        }];
+        let state = DisplayState::debug_fallback(&TickerPayload::from_slices(
+            true,
+            true,
+            &[],
+            &weather,
+            &[],
+        ));
+        let frame = render_frame(&state);
+        assert_eq!(
+            frame
+                .get(expected_px.1)
+                .and_then(|r| r.get(expected_px.0))
+                .copied(),
+            Some(expected_px.2)
+        );
+    }
 }

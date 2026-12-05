@@ -1,7 +1,7 @@
 //! Map wire payloads onto doorway display intent (blank vs alert).
 use crate::font::{
-    detect_weather_icon, glyph_5x7, weather_label_for_icon, WeatherIcon, FROST_ICON_8X8,
-    RAIN_ICON_8X8,
+    detect_weather_icon, glyph_5x7, weather_label_for_icon, WeatherIcon, CLOUD_ICON_8X8,
+    FOG_ICON_8X8, FROST_ICON_8X8, RAIN_ICON_8X8, STORM_ICON_8X8, SUN_ICON_8X8,
 };
 use ticker_protocol::{DisplayLine, TickerPayload, TrainSeverity};
 
@@ -135,6 +135,63 @@ impl DisplayState {
             weather_summary,
         }
     }
+
+    /// Non-blank bench-debugging frame used when `--features always-display` is enabled.
+    #[must_use]
+    pub fn debug_fallback(payload: &TickerPayload) -> Self {
+        let normal = Self::from_payload(payload);
+        if !normal.is_blank() {
+            return normal;
+        }
+        let next_tl = payload
+            .services
+            .iter()
+            .find(|s| s.atoc_code.as_str() == "TL")
+            .and_then(|s| {
+                let raw = s.booked_departure.as_str();
+                match (raw.get(0..2), raw.get(2..4)) {
+                    (Some(hh), Some(mm)) if raw.len() == 4 => {
+                        let mut line = DisplayLine::empty();
+                        let _ =
+                            core::fmt::Write::write_fmt(&mut line, format_args!("{hh}:{mm} OK"));
+                        Some(line)
+                    }
+                    _ => None,
+                }
+            })
+            .unwrap_or_else(|| DisplayLine::from_truncated("TICKER OK"));
+
+        let weather_summary = payload.hhe_weather.first().map(|sample| {
+            let cond = sample.weather_code.map_or(
+                ticker_protocol::WeatherCondition::Clear,
+                ticker_protocol::WeatherCondition::from_wmo,
+            );
+            let mut line = DisplayLine::empty();
+            let prefix = match cond {
+                ticker_protocol::WeatherCondition::Clear => "SUN",
+                ticker_protocol::WeatherCondition::Cloud => "CLOUD",
+                ticker_protocol::WeatherCondition::Fog => "FOG",
+                ticker_protocol::WeatherCondition::Rain => "RAIN",
+                ticker_protocol::WeatherCondition::Frost => "FROST",
+                ticker_protocol::WeatherCondition::Storm => "STORM",
+            };
+            let _ = core::fmt::Write::write_fmt(
+                &mut line,
+                format_args!("{prefix} {:.0}C", sample.temperature_c),
+            );
+            line
+        });
+
+        Self {
+            border: Some(BorderStyle {
+                width_px: 1,
+                color: Rgb8::AMBER,
+            }),
+            line1: next_tl,
+            line2: DisplayLine::from_truncated("BENCH DBG"),
+            weather_summary,
+        }
+    }
 }
 
 /// Physical matrix width in pixels.
@@ -207,18 +264,23 @@ fn draw_text(frame: &mut FrameBuffer, text: &str, start_x: usize, start_y: usize
 
 fn draw_weather_icon(frame: &mut FrameBuffer, icon: WeatherIcon, start_x: usize, start_y: usize) {
     let sprite = match icon {
+        WeatherIcon::Sun => SUN_ICON_8X8,
+        WeatherIcon::Cloud => CLOUD_ICON_8X8,
         WeatherIcon::Rain => RAIN_ICON_8X8,
         WeatherIcon::Frost => FROST_ICON_8X8,
+        WeatherIcon::Storm => STORM_ICON_8X8,
+        WeatherIcon::Fog => FOG_ICON_8X8,
     };
     for (dy, row) in sprite.iter().enumerate() {
         for (dx, &pixel_code) in row.iter().enumerate() {
             let color = match pixel_code {
                 b'c' => match icon {
-                    WeatherIcon::Rain => Rgb8::CLOUD,
                     WeatherIcon::Frost => Rgb8::CYAN,
+                    _ => Rgb8::CLOUD,
                 },
                 b'b' => Rgb8::DODGER_BLUE,
                 b'w' => Rgb8::WHITE,
+                b'y' => Rgb8::AMBER,
                 _ => continue,
             };
             set_pixel(frame, start_x + dx, start_y + dy, color);

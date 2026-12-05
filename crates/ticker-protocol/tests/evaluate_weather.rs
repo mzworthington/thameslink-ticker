@@ -6,6 +6,7 @@ const fn sample_hour(hour: u32, temp: f32, rain_prob: u8, precip_mm: f32) -> Hou
         temperature_c: temp,
         precipitation_probability: rain_prob,
         precipitation_mm: precip_mm,
+        weather_code: None,
     }
 }
 

@@ -21,7 +21,7 @@ Machine-to-machine JSON for the Pico doorway matrix. Full schema and examples li
 | `active` | `true` on live API responses (`false` in Pico quiet state outside commute window) |
 | `train_feed_ok` | `false` when upstream Rail Data Marketplace fetch or parse failed (`FEED ERROR` on Pico) |
 | `services` | Up to 16 raw `ServiceSnapshot` records (`atoc_code`, `booked_departure`, `realtime_departure`, `cancelled`, `delayed`) evaluated on the Pico |
-| `hhe_weather` | Up to 24 hourly `HourlyWeather` records for Haywards Heath (`hour`, `temperature_c`, `precipitation_probability`, `precipitation_mm`) |
+| `hhe_weather` | Up to 24 hourly `HourlyWeather` records for Haywards Heath (`hour`, `temperature_c`, `precipitation_probability`, `precipitation_mm`, `weather_code`) |
 | `lbg_weather` | Up to 24 hourly `HourlyWeather` records for London Bridge |
 | `departures` | Up to 4 upcoming Thameslink services (`std`, `etd`, `platform`, `destination`, `arrival_lbg`, `duration_mins`, `cancelled`) |
 

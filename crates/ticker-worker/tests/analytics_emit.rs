@@ -15,6 +15,7 @@ fn successful_poll_sample_carries_status_line_and_delay() {
         temperature_c: 12.0,
         precipitation_probability: 80,
         precipitation_mm: 1.5,
+        weather_code: Some(63),
     }];
 
     let payload = TickerPayload::from_slices(true, true, &services, &hhe_weather, &[]);

@@ -41,6 +41,8 @@ struct OpenMeteoHourlyDto {
     precipitation_probability: Vec<Option<f32>>,
     #[serde(default)]
     precipitation: Vec<Option<f32>>,
+    #[serde(default)]
+    weather_code: Vec<Option<u8>>,
 }
 
 /// Build the Open-Meteo multi-point forecast URL for HHE and LBG (UK local time, 1 day).
@@ -49,7 +51,7 @@ pub fn open_meteo_forecast_url() -> String {
     let (hhe_lat, hhe_lon) = HHE_COORDS;
     let (lbg_lat, lbg_lon) = LBG_COORDS;
     format!(
-        "{OPEN_METEO_BASE_URL}?latitude={hhe_lat:.4},{lbg_lat:.4}&longitude={hhe_lon:.4},{lbg_lon:.4}&hourly=temperature_2m,precipitation_probability,precipitation&timezone=Europe/London&forecast_days=1"
+        "{OPEN_METEO_BASE_URL}?latitude={hhe_lat:.4},{lbg_lat:.4}&longitude={hhe_lon:.4},{lbg_lon:.4}&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&timezone=Europe/London&forecast_days=1"
     )
 }
 
@@ -94,13 +96,14 @@ fn map_location_hours(location: OpenMeteoLocationDto) -> Result<Vec<HourlyWeathe
         .min(hourly.precipitation.len());
 
     let mut samples = Vec::with_capacity(count);
-    for (((time, temp), prob), precip) in hourly
+    for (idx, (((time, temp), prob), precip)) in hourly
         .time
         .iter()
         .zip(hourly.temperature_2m.iter())
         .zip(hourly.precipitation_probability.iter())
         .zip(hourly.precipitation.iter())
         .take(count)
+        .enumerate()
     {
         let Some(hour) = parse_iso_hour(time) else {
             continue;
@@ -110,12 +113,14 @@ fn map_location_hours(location: OpenMeteoLocationDto) -> Result<Vec<HourlyWeathe
         };
         let prob_raw = prob.unwrap_or(0.0);
         let precipitation_mm = precip.unwrap_or(0.0).max(0.0);
+        let weather_code = hourly.weather_code.get(idx).copied().flatten();
 
         samples.push(HourlyWeather {
             hour,
             temperature_c,
             precipitation_probability: clamp_percent(prob_raw),
             precipitation_mm,
+            weather_code,
         });
     }
     Ok(samples)

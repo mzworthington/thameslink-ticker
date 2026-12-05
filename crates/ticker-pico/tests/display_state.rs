@@ -41,6 +41,7 @@ fn minor_and_disrupted_use_visual_map_borders_and_lines() {
         temperature_c: 10.0,
         precipitation_probability: 80,
         precipitation_mm: 1.2,
+        weather_code: Some(63),
     }];
     let disrupted = TickerPayload::from_slices(true, true, &disrupted_services, &rain, &[]);
     let state = DisplayState::from_payload(&disrupted);
@@ -68,6 +69,7 @@ fn weather_only_shows_bottom_cue_without_train_border() {
         temperature_c: 12.0,
         precipitation_probability: 75,
         precipitation_mm: 0.8,
+        weather_code: Some(61),
     }];
     let payload = TickerPayload::from_slices(true, true, &services, &rain, &[]);
     let state = DisplayState::from_payload(&payload);
@@ -77,5 +79,32 @@ fn weather_only_shows_bottom_cue_without_train_border() {
     assert_eq!(
         state.weather_summary.as_ref().map(DisplayLine::as_str),
         Some("RAIN 17:00")
+    );
+}
+
+#[test]
+fn debug_fallback_lights_ok_state_without_overriding_alerts() {
+    let services = [ServiceSnapshot::new(
+        "TL",
+        "0742",
+        Some("0742"),
+        false,
+        false,
+    )];
+    let weather = [HourlyWeather {
+        hour: 12,
+        temperature_c: 10.0,
+        precipitation_probability: 0,
+        precipitation_mm: 0.0,
+        weather_code: Some(0),
+    }];
+    let ok = TickerPayload::from_slices(true, true, &services, &weather, &[]);
+    let fallback = DisplayState::debug_fallback(&ok);
+    assert!(!fallback.is_blank());
+    assert_eq!(fallback.line1.as_str(), "07:42 OK");
+    assert_eq!(fallback.line2.as_str(), "BENCH DBG");
+    assert_eq!(
+        fallback.weather_summary.as_ref().map(DisplayLine::as_str),
+        Some("SUN 10C")
     );
 }
