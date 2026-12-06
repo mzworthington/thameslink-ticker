@@ -17,7 +17,6 @@ fn alert_state() -> DisplayState {
 fn core0_publish_is_visible_to_core1_latest_without_blocking() {
     let mut mailbox = DisplayMailbox::new(DisplayState::blank());
 
-    // Core 0 publishes while Core 1 would be scanning; publish must not wait on a consumer.
     mailbox.publish(alert_state());
 
     let latest = mailbox.latest();

@@ -1,44 +1,23 @@
-//! Rail Data Marketplace (RDM) LDBWS JSON anti-corruption layer.
-
 use serde::{Deserialize, Serialize};
 use ticker_protocol::ServiceSnapshot;
 
-/// RDM Live Departure Board v1.2 (`GetDepBoardWithDetails` JSON) base endpoint.
 pub const RDM_LDBWS_BASE_URL: &str =
     "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
-
-/// HTTP header carrying the RDM consumer key (`RAILDATA_CONSUMER_KEY`).
 pub const RDM_API_KEY_HEADER: &str = "x-apikey";
-
-/// Origin station CRS code (Haywards Heath).
 pub const RDM_ORIGIN_CRS: &str = "HHE";
-
-/// Destination filter CRS code (London Bridge).
 pub const RDM_DESTINATION_CRS: &str = "LBG";
-
-/// Rows requested so at least four Thameslink (`TL`) services are visible alongside Southern.
 pub const RDM_DEFAULT_NUM_ROWS: u8 = 10;
-
-/// Maximum upcoming Thameslink departures returned in the edge JSON payload.
 pub const RDM_MAX_DEPARTURES: usize = 4;
-
-/// User-Agent sent to RDM (Apigee gateway rejects requests without one).
 pub const RDM_USER_AGENT: &str = "thameslink-ticker/0.1";
 
-/// Failure fetching or decoding the RDM departure board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RdmError {
-    /// Worker secret binding `RAILDATA_CONSUMER_KEY` is absent or empty.
     MissingToken,
-    /// Network or Workers `Fetch` failure.
     Transport,
-    /// Non-200 HTTP status returned by RDM.
     HttpStatus(u16),
-    /// Response body could not be parsed as an LDBWS departure board.
     InvalidJson,
 }
 
-/// Owned departure snapshot decoded from RDM before domain evaluation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RdmService {
     pub atoc_code: String,
@@ -55,7 +34,6 @@ pub struct RdmService {
 }
 
 impl RdmService {
-    /// Convert to the `#![no_std]` domain [`ServiceSnapshot`].
     #[must_use]
     pub fn as_snapshot(&self) -> ServiceSnapshot {
         ServiceSnapshot::new(
@@ -67,7 +45,6 @@ impl RdmService {
         )
     }
 
-    /// Convert to a public edge summary for JSON clients / Swagger UI.
     #[must_use]
     pub fn to_departure_summary(&self) -> DepartureSummary {
         DepartureSummary {
@@ -82,7 +59,6 @@ impl RdmService {
     }
 }
 
-/// Upcoming Thameslink service summary included in the edge JSON payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DepartureSummary {
     pub std: String,
@@ -146,7 +122,6 @@ struct RdmCallingPointDto {
     et: Option<String>,
 }
 
-/// Build the RDM LDBWS `GetDepBoardWithDetails` URL filtered to `destination_crs`.
 #[must_use]
 pub fn rdm_departure_board_url(origin_crs: &str, destination_crs: &str, num_rows: u8) -> String {
     format!(
@@ -154,7 +129,6 @@ pub fn rdm_departure_board_url(origin_crs: &str, destination_crs: &str, num_rows
     )
 }
 
-/// Decode an RDM LDBWS JSON response into normalized [`RdmService`] snapshots.
 pub fn parse_rdm_departure_board(json: &str) -> Result<Vec<RdmService>, RdmError> {
     let dto: RdmDepartureBoardDto =
         serde_json::from_str(json).map_err(|_| RdmError::InvalidJson)?;
@@ -162,7 +136,6 @@ pub fn parse_rdm_departure_board(json: &str) -> Result<Vec<RdmService>, RdmError
     Ok(services.into_iter().filter_map(map_service_dto).collect())
 }
 
-/// Extract up to `limit` Thameslink (`TL`) departure summaries in board order.
 #[must_use]
 pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<DepartureSummary> {
     services
@@ -173,7 +146,6 @@ pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<
         .collect()
 }
 
-/// Turn an upstream RDM fetch result into `(train_feed_ok, Vec<ServiceSnapshot>, Vec<DepartureSummary>)`.
 #[must_use]
 pub fn raw_services_and_departures_from_rdm_result(
     result: Result<&str, RdmError>,

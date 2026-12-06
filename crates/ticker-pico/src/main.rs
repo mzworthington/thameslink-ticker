@@ -142,8 +142,8 @@ mod firmware {
             spawner.spawn(token);
         }
 
-        // Allow USB CDC-ACM to enumerate before initial log messages.
-        Timer::after_secs(2).await;
+        const USB_CDC_ENUMERATION_DELAY_SECS: u64 = 2;
+        Timer::after_secs(USB_CDC_ENUMERATION_DELAY_SECS).await;
         log::info!("ticker-pico booting (core0 + core1 HUB75)");
 
         let (Some(ssid), Some(password), Some(api_key)) = (WIFI_SSID, WIFI_PASSWORD, API_KEY)

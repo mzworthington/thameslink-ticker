@@ -1,9 +1,5 @@
-//! Public Swagger UI and `OpenAPI` specification route (`/api`).
-
-/// Published `OpenAPI` 3.1 contract embedded at compile time.
 pub const OPENAPI_SPEC_YAML: &str = include_str!("../../../docs/openapi/ticker-api.yaml");
 
-/// Minimal Swagger UI page pointing at `/api/openapi.yaml`.
 pub const SWAGGER_UI_HTML: &str = r##"<!doctype html>
 <html lang="en">
 <head>
@@ -27,14 +23,12 @@ pub const SWAGGER_UI_HTML: &str = r##"<!doctype html>
 </html>
 "##;
 
-/// Static documentation response for `/api` and `/api/openapi.yaml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DocsResponse {
     pub content_type: &'static str,
     pub body: &'static str,
 }
 
-/// Match `/api`, `/api/`, or `/api/openapi.yaml` before edge authentication.
 #[must_use]
 pub fn match_docs_route(path: &str) -> Option<DocsResponse> {
     match path {

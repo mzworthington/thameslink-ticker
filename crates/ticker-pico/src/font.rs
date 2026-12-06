@@ -1,9 +1,5 @@
-//! Minimal 5×7 bitmap font and 8×8 weather icons (`#![no_std]`).
-
-/// 5-column × 7-row bitmap glyph (bit 0 = top row, bit 6 = bottom row).
 pub type Glyph5x7 = [u8; 5];
 
-/// Weather icon kind inferred from `weather.summary`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeatherIcon {
     Sun,
@@ -14,7 +10,6 @@ pub enum WeatherIcon {
     Fog,
 }
 
-/// Infer an 8×8 icon from a weather summary string.
 #[must_use]
 pub fn detect_weather_icon(summary: &str) -> Option<WeatherIcon> {
     if summary.contains("RAIN") {
@@ -34,7 +29,6 @@ pub fn detect_weather_icon(summary: &str) -> Option<WeatherIcon> {
     }
 }
 
-/// Strip redundant condition prefix when an 8×8 icon already communicates it.
 #[must_use]
 pub fn weather_label_for_icon(summary: &str) -> &str {
     for prefix in ["RAIN ", "SUN ", "CLOUD ", "STORM ", "FOG "] {
@@ -45,7 +39,6 @@ pub fn weather_label_for_icon(summary: &str) -> &str {
     summary
 }
 
-/// 8×8 pixel-art sun (`.` transparent, `y` amber/gold).
 pub const SUN_ICON_8X8: [&[u8; 8]; 8] = [
     b"...y....",
     b".y.y.y..",
@@ -57,7 +50,6 @@ pub const SUN_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// 8×8 pixel-art overcast cloud (`.` transparent, `c` cloud, `w` highlight).
 pub const CLOUD_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
     b"..ccc...",
@@ -69,7 +61,6 @@ pub const CLOUD_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// 8×8 pixel-art rain cloud + drops (`.` transparent, `c` cloud, `b` raindrop).
 pub const RAIN_ICON_8X8: [&[u8; 8]; 8] = [
     b"..cccc..",
     b".cccccc.",
@@ -81,7 +72,6 @@ pub const RAIN_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// 8×8 pixel-art frost crystal (`.` transparent, `c` cyan, `w` white).
 pub const FROST_ICON_8X8: [&[u8; 8]; 8] = [
     b"...w....",
     b".c.w.c..",
@@ -93,7 +83,6 @@ pub const FROST_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// 8×8 pixel-art thunderstorm cloud + bolt (`.` transparent, `c` cloud, `y` lightning).
 pub const STORM_ICON_8X8: [&[u8; 8]; 8] = [
     b"..cccc..",
     b".cccccc.",
@@ -105,7 +94,6 @@ pub const STORM_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// 8×8 pixel-art fog/mist bars (`.` transparent, `c` cloud, `w` white).
 pub const FOG_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
     b".cccccc.",
@@ -117,7 +105,6 @@ pub const FOG_ICON_8X8: [&[u8; 8]; 8] = [
     b"........",
 ];
 
-/// Look up a 5×7 glyph for an ASCII byte.
 #[must_use]
 pub const fn glyph_5x7(ch: u8) -> Glyph5x7 {
     match ch {

@@ -1,4 +1,3 @@
-//! Cloudflare Workers fetch adapter (`wasm32` only).
 #![allow(clippy::future_not_send)]
 
 use std::cell::RefCell;

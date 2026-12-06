@@ -1,4 +1,3 @@
-//! Pico 2 W doorway matrix firmware library.
 #![no_std]
 
 mod diagnostic;
@@ -20,5 +19,4 @@ pub use poll::{
 };
 pub use ticker_protocol::DisplayLine;
 
-/// Workspace membership marker for smoke tests.
 pub const WORKSPACE_MEMBER: &str = "ticker-pico";

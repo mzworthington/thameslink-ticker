@@ -1,10 +1,7 @@
-//! Compose raw upstream train/weather slices into the wire payload.
-
 use ticker_protocol::{HourlyWeather, ServiceSnapshot, TickerPayload};
 
 pub use ticker_protocol::feed_error_train;
 
-/// Build the doorway payload once aggregation is allowed.
 #[must_use]
 pub fn aggregate_ticker_payload(
     active: bool,

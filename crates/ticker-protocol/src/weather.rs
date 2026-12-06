@@ -1,12 +1,17 @@
-//! Pure rain/frost threshold evaluation for the doorway matrix.
-
 use core::fmt::Write;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{DisplayLine, WeatherInfo};
 
-/// High-level weather condition mapped from WMO weather codes.
+const RAIN_WINDOW_START_HOUR: u32 = 7;
+const RAIN_WINDOW_END_HOUR: u32 = 20;
+const FROST_WINDOW_START_HOUR: u32 = 6;
+const FROST_WINDOW_END_HOUR: u32 = 10;
+const MIN_RAIN_PROBABILITY_PCT: u8 = 50;
+const MIN_RAIN_MM: f32 = 0.4;
+const FROST_THRESHOLD_C: f32 = 2.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeatherCondition {
     Clear,
@@ -18,7 +23,6 @@ pub enum WeatherCondition {
 }
 
 impl WeatherCondition {
-    /// Map a WMO weather interpretation code (`0..=99`) onto a matrix icon category.
     #[must_use]
     pub const fn from_wmo(code: u8) -> Self {
         match code {
@@ -32,23 +36,16 @@ impl WeatherCondition {
     }
 }
 
-/// One hourly weather sample after anti-corruption mapping.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct HourlyWeather {
-    /// Local hour of day (`0..=23`).
     pub hour: u32,
-    /// Temperature in °C.
     pub temperature_c: f32,
-    /// Precipitation probability percent.
     pub precipitation_probability: u8,
-    /// Precipitation amount in mm.
     pub precipitation_mm: f32,
-    /// Optional WMO weather code (`0..=99`).
     #[serde(default)]
     pub weather_code: Option<u8>,
 }
 
-/// Evaluate HHE and LBG hourly windows for rain (priority) then frost.
 #[must_use]
 pub fn evaluate_weather_windows(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) -> WeatherInfo {
     if let Some(hour) = first_rain_hour(hhe, lbg) {
@@ -61,7 +58,7 @@ pub fn evaluate_weather_windows(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) ->
     }
 
     if let Some(temp) = min_morning_temp(hhe, lbg) {
-        if temp <= 2.0 {
+        if temp <= FROST_THRESHOLD_C {
             let mut summary = DisplayLine::empty();
             let _ = write!(summary, "{temp:.0}C FROST");
             return WeatherInfo {
@@ -77,7 +74,8 @@ pub fn evaluate_weather_windows(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) ->
 fn first_rain_hour(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) -> Option<u32> {
     let mut best: Option<u32> = None;
     for sample in hhe.iter().chain(lbg.iter()) {
-        if (7..=20).contains(&sample.hour) && is_wet(sample) {
+        if (RAIN_WINDOW_START_HOUR..=RAIN_WINDOW_END_HOUR).contains(&sample.hour) && is_wet(sample)
+        {
             best = Some(best.map_or(sample.hour, |h| h.min(sample.hour)));
         }
     }
@@ -87,7 +85,7 @@ fn first_rain_hour(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) -> Option<u32> 
 fn min_morning_temp(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) -> Option<f32> {
     let mut min_temp: Option<f32> = None;
     for sample in hhe.iter().chain(lbg.iter()) {
-        if (6..=10).contains(&sample.hour) {
+        if (FROST_WINDOW_START_HOUR..=FROST_WINDOW_END_HOUR).contains(&sample.hour) {
             min_temp = Some(min_temp.map_or(sample.temperature_c, |t| t.min(sample.temperature_c)));
         }
     }
@@ -95,5 +93,6 @@ fn min_morning_temp(hhe: &[HourlyWeather], lbg: &[HourlyWeather]) -> Option<f32>
 }
 
 const fn is_wet(sample: &HourlyWeather) -> bool {
-    sample.precipitation_probability >= 50 && sample.precipitation_mm >= 0.4
+    sample.precipitation_probability >= MIN_RAIN_PROBABILITY_PCT
+        && sample.precipitation_mm >= MIN_RAIN_MM
 }

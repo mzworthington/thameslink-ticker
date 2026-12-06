@@ -50,9 +50,10 @@ fn weather_only_paints_rain_icon_and_time_without_train_border() {
         DisplayState::from_payload(&TickerPayload::from_slices(true, true, &[], &rain, &[]));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::BLACK);
-    // Rain cloud (x=6, y=21) and raindrop (x=5, y=26) in 8x8 icon at (4, 21).
-    assert_eq!(frame[21][6], Rgb8::CLOUD);
-    assert_eq!(frame[26][5], Rgb8::DODGER_BLUE);
+    let rain_cloud_pixel = frame[21][6];
+    let raindrop_pixel = frame[26][5];
+    assert_eq!(rain_cloud_pixel, Rgb8::CLOUD);
+    assert_eq!(raindrop_pixel, Rgb8::DODGER_BLUE);
 
     let text_lit = frame[22..29]
         .iter()

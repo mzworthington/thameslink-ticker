@@ -4,6 +4,9 @@ use embassy_sync::watch::Watch;
 use ticker_pico::{render_frame, DisplayState, FrameBuffer, FRAME_HEIGHT, FRAME_WIDTH};
 
 const HALF_ROWS: usize = FRAME_HEIGHT / 2;
+const BCM_FIRST_BIT: u8 = 4;
+const BCM_BIT_COUNT: u8 = 8;
+const BASE_OE_HOLD_CYCLES: u32 = 40;
 
 pub struct Hub75Pins {
     pub r1: Output<'static>,
@@ -30,10 +33,9 @@ impl Hub75Pins {
     }
 
     fn scan_frame(&mut self, fb: &FrameBuffer) {
-        // 4-bit BCM over top 4 bits of each 8-bit channel keeps refresh crisp.
-        for bit in 4..8_u8 {
+        for bit in BCM_FIRST_BIT..BCM_BIT_COUNT {
             let threshold = 1_u8 << bit;
-            let hold_cycles = 40_u32 << (bit - 4);
+            let hold_cycles = BASE_OE_HOLD_CYCLES << (bit - BCM_FIRST_BIT);
             for row in 0..HALF_ROWS {
                 self.oe.set_high();
                 self.set_row_address(row);

@@ -1,11 +1,8 @@
-//! Contract-first link: published YAML ↔ `ticker-protocol` wire types.
-
 use serde_json::Value;
 use ticker_protocol::{
     DisplayLine, TickerPayload, TrainSeverity, DISPLAY_LINE_MAX_LEN, TRAIN_SEVERITY_WIRE,
 };
 
-/// Recompile contract tests when the published YAML changes.
 const OPENAPI_YAML: &str = include_str!("../../../docs/openapi/ticker-api.yaml");
 
 #[test]

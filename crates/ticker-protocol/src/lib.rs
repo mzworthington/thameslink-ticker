@@ -1,4 +1,3 @@
-//! Shared doorway ticker domain types (`#![no_std]`).
 #![no_std]
 
 mod commute;
@@ -13,31 +12,24 @@ use core::fmt::{self, Write};
 use heapless::String;
 use serde::{Deserialize, Serialize};
 
-/// Matrix line budget locked to the `OpenAPI` schema `DisplayLine.maxLength`.
 pub const DISPLAY_LINE_MAX_LEN: usize = 10;
 
-/// Maximum raw departure snapshots carried in [`TickerPayload`].
 pub const MAX_SERVICES: usize = 16;
 
-/// Maximum hourly weather samples per station carried in [`TickerPayload`].
 pub const MAX_WEATHER_HOURS: usize = 24;
 
-/// Wire spellings for `TrainSeverity`, locked to the `OpenAPI` schema enum.
 pub const TRAIN_SEVERITY_WIRE: &[&str] = &["inactive", "ok", "minor", "disrupted"];
 
-/// A validated display line that fits the 10-character matrix budget.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct DisplayLine(String<DISPLAY_LINE_MAX_LEN>);
 
 impl DisplayLine {
-    /// Empty line.
     #[must_use]
     pub const fn empty() -> Self {
         Self(String::new())
     }
 
-    /// Truncates gracefully at 10 ASCII characters without panicking.
     #[must_use]
     pub fn from_truncated(input: &str) -> Self {
         let mut buf = String::<DISPLAY_LINE_MAX_LEN>::new();
@@ -49,7 +41,6 @@ impl DisplayLine {
         Self(buf)
     }
 
-    /// Borrow the underlying string slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_str()
@@ -67,21 +58,15 @@ impl Write for DisplayLine {
     }
 }
 
-/// Train alert severity for the doorway matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TrainSeverity {
-    /// Outside aggregation / quiet factory.
     Inactive,
-    /// Within noise threshold.
     Ok,
-    /// Delay 5–14 minutes.
     Minor,
-    /// Cancelled or delay ≥15 minutes.
     Disrupted,
 }
 
-/// Train lines shown on the matrix.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrainInfo {
     pub status: TrainSeverity,
@@ -90,7 +75,6 @@ pub struct TrainInfo {
 }
 
 impl TrainInfo {
-    /// Cleared lines with the given status.
     #[must_use]
     pub const fn clear(status: TrainSeverity) -> Self {
         Self {
@@ -101,7 +85,6 @@ impl TrainInfo {
     }
 }
 
-/// Weather cue for the matrix bottom zone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeatherInfo {
     pub alert: bool,
@@ -109,7 +92,6 @@ pub struct WeatherInfo {
 }
 
 impl WeatherInfo {
-    /// No weather alert.
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -119,7 +101,6 @@ impl WeatherInfo {
     }
 }
 
-/// Degraded train cue when the upstream train feed fails.
 #[must_use]
 pub fn feed_error_train() -> TrainInfo {
     TrainInfo {
@@ -129,7 +110,6 @@ pub fn feed_error_train() -> TrainInfo {
     }
 }
 
-/// On-device evaluation result derived from a raw [`TickerPayload`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvaluatedTicker {
     pub active: bool,
@@ -139,7 +119,6 @@ pub struct EvaluatedTicker {
 }
 
 impl EvaluatedTicker {
-    /// Quiet evaluated state outside the commute window.
     #[must_use]
     pub const fn inactive() -> Self {
         Self {
@@ -151,7 +130,6 @@ impl EvaluatedTicker {
     }
 }
 
-/// Raw wire payload shared by Worker and Pico.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TickerPayload {
     pub active: bool,
@@ -162,7 +140,6 @@ pub struct TickerPayload {
 }
 
 impl TickerPayload {
-    /// Quiet payload outside the commute window.
     #[must_use]
     pub const fn inactive() -> Self {
         Self {
@@ -174,7 +151,6 @@ impl TickerPayload {
         }
     }
 
-    /// Build a bounded raw payload from slices, truncating at wire limits.
     #[must_use]
     pub fn from_slices(
         active: bool,
@@ -207,7 +183,6 @@ impl TickerPayload {
         }
     }
 
-    /// Evaluate train and weather thresholds from the raw payload.
     #[must_use]
     pub fn evaluate(&self) -> EvaluatedTicker {
         if !self.active {

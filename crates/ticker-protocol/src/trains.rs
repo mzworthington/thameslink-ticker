@@ -1,14 +1,19 @@
-//! Pure Thameslink departure classification for the doorway matrix.
-
 use core::fmt::Write;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{DisplayLine, TrainInfo, TrainSeverity};
 
+const THAMESLINK_ATOC: &str = "TL";
+const MAX_THAMESLINK_SERVICES: usize = 4;
+const HHMM_LEN: usize = 4;
+const MINOR_DELAY_MINS: u32 = 5;
+const DISRUPTED_DELAY_MINS: u32 = 15;
+const MINUTES_PER_DAY: i32 = 24 * 60;
+const MIDNIGHT_WRAP_THRESHOLD_MINS: i32 = -12 * 60;
+
 type Flagged<'a> = (&'a ServiceSnapshot, TrainSeverity, Option<u32>);
 
-/// Fixed-capacity short wire token for operator codes and `HHMM` times.
 pub type ShortToken = heapless::String<8>;
 
 fn short_token(input: &str) -> ShortToken {
@@ -21,23 +26,16 @@ fn short_token(input: &str) -> ShortToken {
     out
 }
 
-/// One departure snapshot after anti-corruption mapping from an upstream feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServiceSnapshot {
-    /// Operator code (`TL` for Thameslink, `SN` for Southern, …).
     pub atoc_code: ShortToken,
-    /// Booked departure as `HHMM` (four digits).
     pub booked_departure: ShortToken,
-    /// Live departure as `HHMM`, when known.
     pub realtime_departure: Option<ShortToken>,
-    /// True when the service is cancelled.
     pub cancelled: bool,
-    /// True when the feed reports an unquantified delay (e.g. LDBWS `etd: "Delayed"`).
     pub delayed: bool,
 }
 
 impl ServiceSnapshot {
-    /// Construct a snapshot from string slices, truncating tokens cleanly.
     #[must_use]
     pub fn new(
         atoc_code: &str,
@@ -56,15 +54,12 @@ impl ServiceSnapshot {
     }
 }
 
-/// Evaluate up to the next four Thameslink services.
-///
-/// Returns display lines plus the flagged delay in whole minutes (0 when ok).
 #[must_use]
 pub fn evaluate_thameslink_services(services: &[ServiceSnapshot]) -> (TrainInfo, u32) {
-    let tl: heapless::Vec<&ServiceSnapshot, 4> = services
+    let tl: heapless::Vec<&ServiceSnapshot, MAX_THAMESLINK_SERVICES> = services
         .iter()
-        .filter(|s| s.atoc_code.as_str() == "TL")
-        .take(4)
+        .filter(|s| s.atoc_code.as_str() == THAMESLINK_ATOC)
+        .take(MAX_THAMESLINK_SERVICES)
         .collect();
 
     let mut flagged: Option<Flagged<'_>> = None;
@@ -81,7 +76,7 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot]) -> (TrainInfo,
             flagged = Some((svc, severity, delay));
         } else if severity == TrainSeverity::Ok
             && next_healthy.is_none()
-            && svc.booked_departure.len() == 4
+            && svc.booked_departure.len() == HHMM_LEN
         {
             next_healthy = Some(svc.booked_departure.as_str());
         }
@@ -91,6 +86,17 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot]) -> (TrainInfo,
         return (TrainInfo::clear(TrainSeverity::Ok), 0);
     };
 
+    (
+        TrainInfo {
+            status: severity,
+            line1: format_flagged_line1(svc, delay),
+            line2: format_next_line2(next_healthy),
+        },
+        delay.unwrap_or(0),
+    )
+}
+
+fn format_flagged_line1(svc: &ServiceSnapshot, delay: Option<u32>) -> DisplayLine {
     let mut line1 = DisplayLine::empty();
     let hhmm = format_hhmm(svc.booked_departure.as_str());
     if svc.cancelled {
@@ -100,22 +106,17 @@ pub fn evaluate_thameslink_services(services: &[ServiceSnapshot]) -> (TrainInfo,
     } else {
         let _ = write!(line1, "{} DLY", hhmm.as_str());
     }
+    line1
+}
 
+fn format_next_line2(next_healthy: Option<&str>) -> DisplayLine {
     let mut line2 = DisplayLine::empty();
     if let Some(next) = next_healthy {
         let _ = write!(line2, "NEXT {}", format_hhmm(next).as_str());
     } else {
         let _ = write!(line2, "NO ALT TL");
     }
-
-    (
-        TrainInfo {
-            status: severity,
-            line1,
-            line2,
-        },
-        delay.unwrap_or(0),
-    )
+    line2
 }
 
 const fn classify_service(
@@ -127,8 +128,8 @@ const fn classify_service(
         return TrainSeverity::Disrupted;
     }
     match delay_mins {
-        Some(d) if d >= 15 => TrainSeverity::Disrupted,
-        Some(d) if d >= 5 => TrainSeverity::Minor,
+        Some(d) if d >= DISRUPTED_DELAY_MINS => TrainSeverity::Disrupted,
+        Some(d) if d >= MINOR_DELAY_MINS => TrainSeverity::Minor,
         None if delayed => TrainSeverity::Minor,
         _ => TrainSeverity::Ok,
     }
@@ -136,7 +137,7 @@ const fn classify_service(
 
 fn format_hhmm(raw: &str) -> DisplayLine {
     let mut out = DisplayLine::empty();
-    if raw.len() == 4 {
+    if raw.len() == HHMM_LEN {
         if let (Some(hh), Some(mm)) = (raw.get(0..2), raw.get(2..4)) {
             let _ = write!(out, "{hh}:{mm}");
             return out;
@@ -148,7 +149,7 @@ fn format_hhmm(raw: &str) -> DisplayLine {
 
 fn compute_delay_mins(booked: &str, realtime: Option<&str>) -> Option<u32> {
     let rt = realtime?;
-    if booked.len() != 4 || rt.len() != 4 {
+    if booked.len() != HHMM_LEN || rt.len() != HHMM_LEN {
         return None;
     }
     let bh: i32 = booked.get(0..2)?.parse().ok()?;
@@ -156,8 +157,8 @@ fn compute_delay_mins(booked: &str, realtime: Option<&str>) -> Option<u32> {
     let rh: i32 = rt.get(0..2)?.parse().ok()?;
     let rm: i32 = rt.get(2..4)?.parse().ok()?;
     let mut diff = (rh * 60 + rm) - (bh * 60 + bm);
-    if diff < -720 {
-        diff += 1440;
+    if diff < MIDNIGHT_WRAP_THRESHOLD_MINS {
+        diff += MINUTES_PER_DAY;
     }
     u32::try_from(diff.max(0)).ok()
 }

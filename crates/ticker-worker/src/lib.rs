@@ -1,5 +1,3 @@
-//! Edge Worker delivery adapter.
-
 mod aggregate;
 mod analytics;
 mod auth;
@@ -32,5 +30,4 @@ pub use ticker_protocol::TickerPayload;
 #[cfg(target_arch = "wasm32")]
 mod worker_fetch;
 
-/// Workspace membership marker for smoke tests.
 pub const WORKSPACE_MEMBER: &str = "ticker-worker";

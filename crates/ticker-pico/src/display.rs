@@ -1,11 +1,9 @@
-//! Map wire payloads onto doorway display intent (blank vs alert).
 use crate::font::{
     detect_weather_icon, glyph_5x7, weather_label_for_icon, WeatherIcon, CLOUD_ICON_8X8,
     FOG_ICON_8X8, FROST_ICON_8X8, RAIN_ICON_8X8, STORM_ICON_8X8, SUN_ICON_8X8,
 };
 use ticker_protocol::{DisplayLine, TickerPayload, TrainSeverity};
 
-/// RGB888 pixel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rgb8 {
     pub r: u8,
@@ -47,14 +45,12 @@ impl Rgb8 {
     };
 }
 
-/// Border width and colour for train exceptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BorderStyle {
     pub width_px: u8,
     pub color: Rgb8,
 }
 
-/// What Core 1 should paint for the current payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayState {
     pub border: Option<BorderStyle>,
@@ -64,7 +60,6 @@ pub struct DisplayState {
 }
 
 impl DisplayState {
-    /// Fully dark glass — no border, no text.
     #[must_use]
     pub const fn blank() -> Self {
         Self {
@@ -75,7 +70,6 @@ impl DisplayState {
         }
     }
 
-    /// True when nothing should light the matrix.
     #[must_use]
     pub fn is_blank(&self) -> bool {
         self.border.is_none()
@@ -84,13 +78,11 @@ impl DisplayState {
             && self.weather_summary.is_none()
     }
 
-    /// Evaluate raw wire data and map onto display intent per the visual map.
     #[must_use]
     pub fn from_payload(payload: &TickerPayload) -> Self {
         Self::from_evaluated(&payload.evaluate())
     }
 
-    /// Map an already-evaluated [`EvaluatedTicker`] onto display intent.
     #[must_use]
     pub fn from_evaluated(evaluated: &ticker_protocol::EvaluatedTicker) -> Self {
         let weather_summary = if evaluated.weather.alert {
@@ -136,7 +128,6 @@ impl DisplayState {
         }
     }
 
-    /// Non-blank bench-debugging frame used when `--features always-display` is enabled.
     #[must_use]
     pub fn debug_fallback(payload: &TickerPayload) -> Self {
         let normal = Self::from_payload(payload);
@@ -194,71 +185,99 @@ impl DisplayState {
     }
 }
 
-/// Physical matrix width in pixels.
 pub const FRAME_WIDTH: usize = 64;
-/// Physical matrix height in pixels.
 pub const FRAME_HEIGHT: usize = 32;
-/// Weather cue band top (inclusive), matching PLAN visual map `y≈21..29`.
+const TEXT_LEFT_MARGIN_X: usize = 3;
+const TRAIN_LINE1_Y: usize = 4;
+const TRAIN_LINE2_Y: usize = 12;
 const WEATHER_BAND_TOP: usize = 21;
+const WEATHER_ICON_X: usize = 4;
+const WEATHER_LABEL_X: usize = 14;
+const GLYPH_WIDTH_PX: usize = 5;
+const GLYPH_HEIGHT_PX: usize = 7;
+const GLYPH_ADVANCE_X: usize = GLYPH_WIDTH_PX + 1;
 
-/// Host-testable framebuffer for the 64×32 doorway panel.
 pub type FrameBuffer = [[Rgb8; FRAME_WIDTH]; FRAME_HEIGHT];
 
-/// Paint border, train lines, and weather icon/text onto the 64×32 framebuffer.
 #[must_use]
 pub fn render_frame(state: &DisplayState) -> FrameBuffer {
     let mut frame = [[Rgb8::BLACK; FRAME_WIDTH]; FRAME_HEIGHT];
 
     if let Some(border) = state.border {
-        let width = usize::from(border.width_px);
-        for (y, row) in frame.iter_mut().enumerate() {
-            for (x, pixel) in row.iter_mut().enumerate() {
-                let on_edge = x < width
-                    || y < width
-                    || x >= FRAME_WIDTH.saturating_sub(width)
-                    || y >= FRAME_HEIGHT.saturating_sub(width);
-                if on_edge {
-                    *pixel = border.color;
-                }
-            }
-        }
+        draw_border(&mut frame, border);
     }
 
     let line1_color = state.border.map_or(Rgb8::WHITE, |b| b.color);
-    draw_text(&mut frame, state.line1.as_str(), 3, 4, line1_color);
-    draw_text(&mut frame, state.line2.as_str(), 3, 12, Rgb8::WHITE);
+    draw_text(
+        &mut frame,
+        state.line1.as_str(),
+        TEXT_LEFT_MARGIN_X,
+        TRAIN_LINE1_Y,
+        line1_color,
+    );
+    draw_text(
+        &mut frame,
+        state.line2.as_str(),
+        TEXT_LEFT_MARGIN_X,
+        TRAIN_LINE2_Y,
+        Rgb8::WHITE,
+    );
 
     if let Some(summary) = &state.weather_summary {
-        let raw = summary.as_str();
-        if let Some(icon) = detect_weather_icon(raw) {
-            draw_weather_icon(&mut frame, icon, 4, WEATHER_BAND_TOP);
-            draw_text(
-                &mut frame,
-                weather_label_for_icon(raw),
-                14,
-                WEATHER_BAND_TOP + 1,
-                Rgb8::DODGER_BLUE,
-            );
-        } else {
-            draw_text(&mut frame, raw, 3, WEATHER_BAND_TOP + 1, Rgb8::DODGER_BLUE);
-        }
+        draw_weather_band(&mut frame, summary.as_str());
     }
 
     frame
 }
 
+fn draw_border(frame: &mut FrameBuffer, border: BorderStyle) {
+    let width = usize::from(border.width_px);
+    for (y, row) in frame.iter_mut().enumerate() {
+        for (x, pixel) in row.iter_mut().enumerate() {
+            let on_edge = x < width
+                || y < width
+                || x >= FRAME_WIDTH.saturating_sub(width)
+                || y >= FRAME_HEIGHT.saturating_sub(width);
+            if on_edge {
+                *pixel = border.color;
+            }
+        }
+    }
+}
+
+fn draw_weather_band(frame: &mut FrameBuffer, raw: &str) {
+    if let Some(icon) = detect_weather_icon(raw) {
+        draw_weather_icon(frame, icon, WEATHER_ICON_X, WEATHER_BAND_TOP);
+        draw_text(
+            frame,
+            weather_label_for_icon(raw),
+            WEATHER_LABEL_X,
+            WEATHER_BAND_TOP + 1,
+            Rgb8::DODGER_BLUE,
+        );
+    } else {
+        draw_text(
+            frame,
+            raw,
+            TEXT_LEFT_MARGIN_X,
+            WEATHER_BAND_TOP + 1,
+            Rgb8::DODGER_BLUE,
+        );
+    }
+}
+
 fn draw_text(frame: &mut FrameBuffer, text: &str, start_x: usize, start_y: usize, color: Rgb8) {
     let mut cursor_x = start_x;
-    for byte in text.bytes().take(10) {
+    for byte in text.bytes().take(ticker_protocol::DISPLAY_LINE_MAX_LEN) {
         let glyph = glyph_5x7(byte);
         for (col, bits) in glyph.iter().enumerate() {
-            for row in 0..7 {
+            for row in 0..GLYPH_HEIGHT_PX {
                 if (bits >> row) & 1 == 1 {
                     set_pixel(frame, cursor_x + col, start_y + row, color);
                 }
             }
         }
-        cursor_x = cursor_x.saturating_add(6);
+        cursor_x = cursor_x.saturating_add(GLYPH_ADVANCE_X);
     }
 }
 

@@ -1,28 +1,15 @@
-//! Open-Meteo hourly forecast anti-corruption layer.
-
 use serde::Deserialize;
 use ticker_protocol::HourlyWeather;
 
-/// Open-Meteo public Forecast API base URL (no API key required).
 pub const OPEN_METEO_BASE_URL: &str = "https://api.open-meteo.com/v1/forecast";
-
-/// Haywards Heath (HHE) coordinates `(latitude, longitude)`.
 pub const HHE_COORDS: (f64, f64) = (51.0056, -0.1053);
-
-/// London Bridge (LBG) coordinates `(latitude, longitude)`.
 pub const LBG_COORDS: (f64, f64) = (51.5045, -0.0865);
-
-/// User-Agent sent to Open-Meteo.
 pub const OPEN_METEO_USER_AGENT: &str = "thameslink-ticker/0.1";
 
-/// Failure fetching or decoding the Open-Meteo forecast.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeteoError {
-    /// Network or Workers `Fetch` failure.
     Transport,
-    /// Non-200 HTTP status returned by Open-Meteo.
     HttpStatus(u16),
-    /// Response body could not be parsed as an Open-Meteo multi-location forecast.
     InvalidJson,
 }
 
@@ -45,7 +32,6 @@ struct OpenMeteoHourlyDto {
     weather_code: Vec<Option<u8>>,
 }
 
-/// Build the Open-Meteo multi-point forecast URL for HHE and LBG (UK local time, 1 day).
 #[must_use]
 pub fn open_meteo_forecast_url() -> String {
     let (hhe_lat, hhe_lon) = HHE_COORDS;
@@ -55,14 +41,12 @@ pub fn open_meteo_forecast_url() -> String {
     )
 }
 
-/// Parsed hourly forecast windows for both corridor endpoints.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CorridorWeather {
     pub hhe: Vec<HourlyWeather>,
     pub lbg: Vec<HourlyWeather>,
 }
 
-/// Decode an Open-Meteo multi-location JSON response into HHE and LBG hourly samples.
 pub fn parse_open_meteo_forecast(json: &str) -> Result<CorridorWeather, MeteoError> {
     let locations: Vec<OpenMeteoLocationDto> =
         serde_json::from_str(json).map_err(|_| MeteoError::InvalidJson)?;
@@ -75,7 +59,6 @@ pub fn parse_open_meteo_forecast(json: &str) -> Result<CorridorWeather, MeteoErr
     Ok(CorridorWeather { hhe, lbg })
 }
 
-/// Turn an upstream Open-Meteo result into raw [`CorridorWeather`], degrading to empty on failure.
 #[must_use]
 pub fn corridor_weather_from_meteo_result(result: Result<&str, MeteoError>) -> CorridorWeather {
     result

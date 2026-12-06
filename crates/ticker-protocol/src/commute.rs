@@ -1,6 +1,6 @@
-//! Weekday London commute-window gate (`#![no_std]`).
+const COMMUTE_WINDOW_START_MINS: u32 = minutes_since_midnight(6, 45);
+const COMMUTE_WINDOW_END_MINS: u32 = minutes_since_midnight(9, 15);
 
-/// Days of the week in civil London time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weekday {
     Mon,
@@ -12,7 +12,6 @@ pub enum Weekday {
     Sun,
 }
 
-/// Civil clock reading in Europe/London.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UkCivilTime {
     pub weekday: Weekday,
@@ -20,20 +19,20 @@ pub struct UkCivilTime {
     pub minute: u32,
 }
 
-/// True for Mon–Fri between 06:45 and 09:15 inclusive (London civil time).
+const fn minutes_since_midnight(hour: u32, minute: u32) -> u32 {
+    hour * 60 + minute
+}
+
 #[must_use]
 pub const fn is_commute_window_uk(now: UkCivilTime) -> bool {
     match now.weekday {
         Weekday::Sat | Weekday::Sun => return false,
         Weekday::Mon | Weekday::Tue | Weekday::Wed | Weekday::Thu | Weekday::Fri => {}
     }
-    let mins = now.hour * 60 + now.minute;
-    mins >= (6 * 60 + 45) && mins <= (9 * 60 + 15)
+    let mins = minutes_since_midnight(now.hour, now.minute);
+    mins >= COMMUTE_WINDOW_START_MINS && mins <= COMMUTE_WINDOW_END_MINS
 }
 
-/// Decide whether the Pico should poll the edge API.
-///
-/// `force` bypasses the window for bench testing.
 #[must_use]
 pub const fn should_poll_commute(now: UkCivilTime, force: bool) -> bool {
     force || is_commute_window_uk(now)
