@@ -1,5 +1,6 @@
 #![allow(clippy::future_not_send)]
 
+use serde::Serialize;
 use worker::{
     console_error, event, AnalyticsEngineDataPointBuilder, AnalyticsEngineDataset, Context, Env,
     Fetch, Headers, Method, Request, RequestInit, Response, Result,
