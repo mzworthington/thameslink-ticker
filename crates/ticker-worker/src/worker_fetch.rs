@@ -1,8 +1,5 @@
 #![allow(clippy::future_not_send)]
 
-use std::cell::RefCell;
-
-use serde::Serialize;
 use worker::{
     console_error, event, AnalyticsEngineDataPointBuilder, AnalyticsEngineDataset, Context, Env,
     Fetch, Headers, Method, Request, RequestInit, Response, Result,
@@ -10,21 +7,13 @@ use worker::{
 
 use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
-    corridor_weather_from_meteo_result, emit_analytics_sample, match_docs_route,
-    open_meteo_forecast_url, plan_edge_get_async, raw_services_and_departures_from_rdm_result,
-    rdm_departure_board_url, AnalyticsSample, AnalyticsSink, AnalyticsWriteError, DepartureSummary,
-    EdgePlan, MeteoError, RdmError, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER,
-    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    emit_analytics_sample, match_docs_route, meteo_forecast_from_result, open_meteo_forecast_url,
+    plan_edge_get_async, rdm_departure_board_url, services_and_departures_from_rdm_result,
+    AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan, MeteoError, RdmError,
+    OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
+    RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 use ticker_protocol::TickerPayload;
-
-#[derive(Serialize)]
-struct EdgeTickerResponse {
-    #[serde(flatten)]
-    ticker: TickerPayload,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    departures: Vec<DepartureSummary>,
-}
 
 struct WorkersAnalyticsSink {
     dataset: AnalyticsEngineDataset,
@@ -58,11 +47,8 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let expected_key = env.secret("THAMESLINK_TICKER_API_KEY")?.to_string();
     let authorization = req.headers().get("Authorization")?;
 
-    let departures_slot = RefCell::new(Vec::new());
-    let plan = plan_edge_get_async(authorization.as_deref(), &expected_key, || async {
-        let (ticker, departures) = fetch_live_payload(&env).await;
-        *departures_slot.borrow_mut() = departures;
-        ticker
+    let plan = plan_edge_get_async(authorization.as_deref(), &expected_key, || {
+        fetch_live_payload(&env)
     })
     .await;
 
@@ -80,11 +66,7 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             cache_max_age,
         } => {
             emit_from_env(&env, &analytics_sample_from_payload(&payload));
-            let body = EdgeTickerResponse {
-                ticker: payload,
-                departures: departures_slot.into_inner(),
-            };
-            json_cached(&body, cache_max_age)
+            json_cached(&payload, cache_max_age)
         }
     }
 }
@@ -97,12 +79,12 @@ fn emit_from_env(env: &Env, sample: &AnalyticsSample) {
     let _ = emit_analytics_sample(&mut sink, sample);
 }
 
-async fn fetch_live_payload(env: &Env) -> (TickerPayload, Vec<DepartureSummary>) {
+async fn fetch_live_payload(env: &Env) -> TickerPayload {
     let raw_rdm = fetch_rdm_departure_board(env).await;
     if let Err(err) = &raw_rdm {
         console_error!("RDM fetch failed: {err:?}");
     }
-    let (train_feed_ok, services, departures) = raw_services_and_departures_from_rdm_result(
+    let (train_feed_ok, services, departures) = services_and_departures_from_rdm_result(
         raw_rdm.as_deref().map_err(|err| *err),
         RDM_MAX_DEPARTURES,
     );
@@ -111,11 +93,17 @@ async fn fetch_live_payload(env: &Env) -> (TickerPayload, Vec<DepartureSummary>)
     if let Err(err) = &raw_meteo {
         console_error!("Open-Meteo fetch failed: {err:?}");
     }
-    let corridor = corridor_weather_from_meteo_result(raw_meteo.as_deref().map_err(|err| *err));
+    let (weather_feed_ok, forecast) =
+        meteo_forecast_from_result(raw_meteo.as_deref().map_err(|err| *err));
 
-    (
-        aggregate_ticker_payload(true, train_feed_ok, &services, &corridor.hhe, &corridor.lbg),
-        departures,
+    aggregate_ticker_payload(
+        true,
+        train_feed_ok,
+        &services,
+        &departures,
+        weather_feed_ok,
+        &forecast.hhe,
+        &forecast.lbg,
     )
 }
 

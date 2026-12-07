@@ -1,5 +1,8 @@
-use serde::{Deserialize, Serialize};
-use ticker_protocol::ServiceSnapshot;
+use serde::Deserialize;
+use ticker_protocol::{
+    compute_delay_mins, destination_name, format_time_hhmm, DepartureState, ServiceSnapshot,
+    ShortToken, TrainDeparture,
+};
 
 pub const RDM_LDBWS_BASE_URL: &str =
     "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails";
@@ -46,32 +49,57 @@ impl RdmService {
     }
 
     #[must_use]
-    pub fn to_departure_summary(&self) -> DepartureSummary {
-        DepartureSummary {
-            std: self.std_display.clone(),
-            etd: self.etd_display.clone(),
-            platform: self.platform.clone(),
-            destination: self.destination.clone(),
-            arrival_lbg: self.arrival_lbg.clone(),
+    pub fn to_train_departure(&self) -> TrainDeparture {
+        let state = if self.cancelled {
+            DepartureState::Cancelled
+        } else {
+            let delay = compute_delay_mins(
+                self.booked_departure.as_str(),
+                self.realtime_departure.as_deref(),
+            );
+            if self.delayed || delay.is_some_and(|d| d > 0) {
+                DepartureState::Delayed
+            } else {
+                DepartureState::OnTime
+            }
+        };
+
+        let delay_mins = if self.cancelled {
+            None
+        } else {
+            compute_delay_mins(
+                self.booked_departure.as_str(),
+                self.realtime_departure.as_deref(),
+            )
+        };
+
+        let expected = if self.cancelled {
+            None
+        } else {
+            self.realtime_departure.as_deref().map(format_time_hhmm)
+        };
+
+        let platform = self.platform.as_deref().map(|p| {
+            let mut tok = ShortToken::new();
+            for ch in p.chars().take(8) {
+                if tok.push(ch).is_err() {
+                    break;
+                }
+            }
+            tok
+        });
+
+        TrainDeparture {
+            scheduled: format_time_hhmm(self.booked_departure.as_str()),
+            expected,
+            state,
+            delay_mins,
+            platform,
+            destination: self.destination.as_deref().map(destination_name),
+            arrival: self.arrival_lbg.as_deref().map(format_time_hhmm),
             duration_mins: self.duration_mins,
-            cancelled: self.cancelled,
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct DepartureSummary {
-    pub std: String,
-    pub etd: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub platform: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub destination: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub arrival_lbg: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub duration_mins: Option<u16>,
-    pub cancelled: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -137,20 +165,20 @@ pub fn parse_rdm_departure_board(json: &str) -> Result<Vec<RdmService>, RdmError
 }
 
 #[must_use]
-pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<DepartureSummary> {
+pub fn next_thameslink_departures(services: &[RdmService], limit: usize) -> Vec<TrainDeparture> {
     services
         .iter()
         .filter(|svc| svc.atoc_code.eq_ignore_ascii_case("TL"))
         .take(limit)
-        .map(RdmService::to_departure_summary)
+        .map(RdmService::to_train_departure)
         .collect()
 }
 
 #[must_use]
-pub fn raw_services_and_departures_from_rdm_result(
+pub fn services_and_departures_from_rdm_result(
     result: Result<&str, RdmError>,
     limit: usize,
-) -> (bool, Vec<ServiceSnapshot>, Vec<DepartureSummary>) {
+) -> (bool, Vec<ServiceSnapshot>, Vec<TrainDeparture>) {
     result.and_then(parse_rdm_departure_board).map_or_else(
         |_| (false, Vec::new(), Vec::new()),
         |owned| {

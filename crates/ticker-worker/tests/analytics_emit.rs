@@ -18,7 +18,7 @@ fn successful_poll_sample_carries_status_line_and_delay() {
         weather_code: Some(63),
     }];
 
-    let payload = TickerPayload::from_slices(true, true, &services, &hhe_weather, &[]);
+    let payload = TickerPayload::from_sources(true, true, &services, &[], true, &hhe_weather, &[]);
 
     assert_eq!(
         analytics_sample_from_payload(&payload),

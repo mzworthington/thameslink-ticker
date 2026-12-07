@@ -17,8 +17,15 @@ fn minor_border_paints_outer_amber_ring_and_train_glyphs() {
         ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
         ServiceSnapshot::new("TL", "0758", Some("0758"), false, false),
     ];
-    let state =
-        DisplayState::from_payload(&TickerPayload::from_slices(true, true, &services, &[], &[]));
+    let state = DisplayState::from_payload(&TickerPayload::from_sources(
+        true,
+        true,
+        &services,
+        &[],
+        true,
+        &[],
+        &[],
+    ));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::AMBER);
     assert_eq!(frame[0][FRAME_WIDTH - 1], Rgb8::AMBER);
@@ -46,8 +53,15 @@ fn weather_only_paints_rain_icon_and_time_without_train_border() {
         precipitation_mm: 1.5,
         weather_code: Some(63),
     }];
-    let state =
-        DisplayState::from_payload(&TickerPayload::from_slices(true, true, &[], &rain, &[]));
+    let state = DisplayState::from_payload(&TickerPayload::from_sources(
+        true,
+        true,
+        &[],
+        &[],
+        true,
+        &rain,
+        &[],
+    ));
     let frame = render_frame(&state);
     assert_eq!(frame[0][0], Rgb8::BLACK);
     let rain_cloud_pixel = frame[21][6];
@@ -75,10 +89,12 @@ fn disrupted_with_frost_paints_crimson_border_and_frost_icon() {
         precipitation_mm: 0.0,
         weather_code: Some(71),
     }];
-    let state = DisplayState::from_payload(&TickerPayload::from_slices(
+    let state = DisplayState::from_payload(&TickerPayload::from_sources(
         true,
         true,
         &services,
+        &[],
+        true,
         &frost,
         &[],
     ));
@@ -104,10 +120,12 @@ fn debug_fallback_renders_sun_cloud_storm_and_fog_icons() {
             precipitation_mm: 0.0,
             weather_code: Some(code),
         }];
-        let state = DisplayState::debug_fallback(&TickerPayload::from_slices(
+        let state = DisplayState::debug_fallback(&TickerPayload::from_sources(
             true,
             true,
             &[],
+            &[],
+            true,
             &weather,
             &[],
         ));

@@ -1,8 +1,10 @@
-use ticker_protocol::{evaluate_thameslink_services, TickerPayload, TrainInfo, TrainSeverity};
+use ticker_protocol::{
+    evaluate_thameslink_services, DepartureState, TickerPayload, TrainInfo, TrainSeverity,
+};
 use ticker_worker::{
-    parse_rdm_departure_board, raw_services_and_departures_from_rdm_result,
-    rdm_departure_board_url, RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS,
-    RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS,
+    parse_rdm_departure_board, rdm_departure_board_url, services_and_departures_from_rdm_result,
+    RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
+    RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS,
 };
 
 #[allow(clippy::expect_used)]
@@ -165,20 +167,24 @@ fn upstream_or_json_errors_degrade_to_feed_error() {
         RdmError::InvalidJson,
     ] {
         let (feed_ok, services, departures) =
-            raw_services_and_departures_from_rdm_result(Err(err), RDM_MAX_DEPARTURES);
+            services_and_departures_from_rdm_result(Err(err), RDM_MAX_DEPARTURES);
         assert!(!feed_ok);
         assert_eq!(services, Vec::new());
         assert_eq!(departures, Vec::new());
-        let evaluated = TickerPayload::from_slices(true, feed_ok, &services, &[], &[]).evaluate();
+        let evaluated =
+            TickerPayload::from_sources(true, feed_ok, &services, &departures, true, &[], &[])
+                .evaluate();
         assert_eq!(evaluated.train.status, TrainSeverity::Disrupted);
         assert_eq!(evaluated.train.line1.as_str(), "FEED ERROR");
         assert_eq!(evaluated.train.line2.as_str(), "CHECK APP");
     }
 
-    let (feed_ok, services, _) =
-        raw_services_and_departures_from_rdm_result(Ok("not-json"), RDM_MAX_DEPARTURES);
+    let (feed_ok, services, departures) =
+        services_and_departures_from_rdm_result(Ok("not-json"), RDM_MAX_DEPARTURES);
     assert!(!feed_ok);
-    let evaluated = TickerPayload::from_slices(true, feed_ok, &services, &[], &[]).evaluate();
+    let evaluated =
+        TickerPayload::from_sources(true, feed_ok, &services, &departures, true, &[], &[])
+            .evaluate();
     assert_eq!(evaluated.train.status, TrainSeverity::Disrupted);
     assert_eq!(evaluated.train.line1.as_str(), "FEED ERROR");
     assert_eq!(evaluated.train.line2.as_str(), "CHECK APP");
@@ -213,9 +219,9 @@ const DETAILED_BOARD_FIXTURE: &str = r#"{
 #[test]
 fn extracts_up_to_four_thameslink_departures_with_duration() {
     let (feed_ok, services, departures) =
-        raw_services_and_departures_from_rdm_result(Ok(DETAILED_BOARD_FIXTURE), RDM_MAX_DEPARTURES);
+        services_and_departures_from_rdm_result(Ok(DETAILED_BOARD_FIXTURE), RDM_MAX_DEPARTURES);
     assert!(feed_ok);
-    let info = TickerPayload::from_slices(true, feed_ok, &services, &[], &[])
+    let info = TickerPayload::from_sources(true, feed_ok, &services, &departures, true, &[], &[])
         .evaluate()
         .train;
     assert_eq!(info.status, TrainSeverity::Disrupted);
@@ -225,24 +231,27 @@ fn extracts_up_to_four_thameslink_departures_with_duration() {
         .try_into()
         .expect("expected 4 Thameslink departures");
 
-    assert_eq!(first.std, "10:49");
-    assert_eq!(first.etd, "On time");
+    assert_eq!(first.scheduled.as_str(), "10:49");
+    assert_eq!(first.expected.as_deref(), Some("10:49"));
+    assert_eq!(first.state, DepartureState::OnTime);
+    assert_eq!(first.delay_mins, Some(0));
     assert_eq!(first.platform.as_deref(), Some("3"));
     assert_eq!(first.destination.as_deref(), Some("Bedford"));
-    assert_eq!(first.arrival_lbg.as_deref(), Some("11:36"));
+    assert_eq!(first.arrival.as_deref(), Some("11:36"));
     assert_eq!(first.duration_mins, Some(47));
-    assert!(!first.cancelled);
 
-    assert_eq!(second.std, "11:01");
-    assert_eq!(second.etd, "11:05");
-    assert_eq!(second.arrival_lbg.as_deref(), Some("11:51"));
+    assert_eq!(second.scheduled.as_str(), "11:01");
+    assert_eq!(second.expected.as_deref(), Some("11:05"));
+    assert_eq!(second.state, DepartureState::Delayed);
+    assert_eq!(second.delay_mins, Some(4));
+    assert_eq!(second.arrival.as_deref(), Some("11:51"));
     assert_eq!(second.duration_mins, Some(46));
 
-    assert_eq!(third.std, "11:19");
-    assert_eq!(third.arrival_lbg, None);
+    assert_eq!(third.scheduled.as_str(), "11:19");
+    assert_eq!(third.arrival, None);
     assert_eq!(third.duration_mins, None);
 
-    assert_eq!(fourth.std, "11:31");
-    assert!(fourth.cancelled);
+    assert_eq!(fourth.scheduled.as_str(), "11:31");
+    assert_eq!(fourth.state, DepartureState::Cancelled);
     assert_eq!(fourth.duration_mins, None);
 }

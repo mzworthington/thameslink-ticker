@@ -42,12 +42,12 @@ pub fn open_meteo_forecast_url() -> String {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct CorridorWeather {
+pub struct MeteoForecast {
     pub hhe: Vec<HourlyWeather>,
     pub lbg: Vec<HourlyWeather>,
 }
 
-pub fn parse_open_meteo_forecast(json: &str) -> Result<CorridorWeather, MeteoError> {
+pub fn parse_open_meteo_forecast(json: &str) -> Result<MeteoForecast, MeteoError> {
     let locations: Vec<OpenMeteoLocationDto> =
         serde_json::from_str(json).map_err(|_| MeteoError::InvalidJson)?;
     if locations.len() < 2 {
@@ -56,17 +56,23 @@ pub fn parse_open_meteo_forecast(json: &str) -> Result<CorridorWeather, MeteoErr
     let mut iter = locations.into_iter();
     let hhe = map_location_hours(iter.next().ok_or(MeteoError::InvalidJson)?)?;
     let lbg = map_location_hours(iter.next().ok_or(MeteoError::InvalidJson)?)?;
-    Ok(CorridorWeather { hhe, lbg })
+    Ok(MeteoForecast { hhe, lbg })
 }
 
 #[must_use]
-pub fn corridor_weather_from_meteo_result(result: Result<&str, MeteoError>) -> CorridorWeather {
-    result
-        .and_then(parse_open_meteo_forecast)
-        .unwrap_or_else(|_| CorridorWeather {
-            hhe: Vec::new(),
-            lbg: Vec::new(),
-        })
+pub fn meteo_forecast_from_result(result: Result<&str, MeteoError>) -> (bool, MeteoForecast) {
+    result.and_then(parse_open_meteo_forecast).map_or_else(
+        |_| {
+            (
+                false,
+                MeteoForecast {
+                    hhe: Vec::new(),
+                    lbg: Vec::new(),
+                },
+            )
+        },
+        |forecast| (true, forecast),
+    )
 }
 
 fn map_location_hours(location: OpenMeteoLocationDto) -> Result<Vec<HourlyWeather>, MeteoError> {

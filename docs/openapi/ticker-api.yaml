@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Thameslink Ticker Edge API
-  version: 0.1.0
-  summary: Authenticated doorway payload for HHE→LBG Thameslink and weather cues.
+  version: 0.2.0
+  summary: Domain-owned doorway payload for HHE→LBG Thameslink and weather cues.
   description: |
-    Machine-to-machine JSON for the Pico 2 W doorway matrix.
-    Dark-by-default product rules live in the domain catalog; this contract is the
-    published language at the Worker edge.
+    Machine-to-machine JSON for the Pico 2 W doorway matrix and corridor clients.
+    Upstream Rail Data Marketplace and Open-Meteo schemas are mapped at the Worker
+    edge into the ticker's own `trains` and `weather` domain models.
   contact:
     name: Matthew Z Worthington
   license:
@@ -32,13 +32,14 @@ paths:
         Requires a Bearer token. Unauthenticated requests return `401` before any
         upstream Rail Data Marketplace or Open-Meteo call.
 
-        Always returns live train and weather data; the Pico firmware gates its own
-        polling to the weekday London commute window (`06:45–09:15`, Mon–Fri).
+        Always returns live domain-evaluated train and weather data; the Pico
+        firmware gates its own polling to the weekday London commute window
+        (`06:45–09:15`, Mon–Fri).
       security:
         - bearerAuth: []
       responses:
         "200":
-          description: Raw upstream snapshot (train departures + HHE/LBG hourly weather) for on-device evaluation.
+          description: Domain-owned corridor snapshot (trains + weather) for doorway display and clients.
           headers:
             Cache-Control:
               description: Edge cache hint for the device poller.
@@ -59,75 +60,150 @@ paths:
                   summary: Outside commute window or forced quiet
                   value:
                     active: false
-                    train_feed_ok: true
-                    services: []
-                    hhe_weather: []
-                    lbg_weather: []
+                    trains:
+                      status: inactive
+                      feed_ok: true
+                      delay_mins: 0
+                      flagged: null
+                      next_healthy: null
+                      departures: []
+                    weather:
+                      feed_ok: true
+                      alert: null
+                      hhe: null
+                      lbg: null
                 minorDelay:
                   summary: Amber delay with next healthy TL
                   value:
                     active: true
-                    train_feed_ok: true
-                    services:
-                      - atoc_code: "TL"
-                        booked_departure: "0742"
-                        realtime_departure: "0754"
-                        cancelled: false
-                        delayed: false
-                      - atoc_code: "TL"
-                        booked_departure: "0754"
-                        realtime_departure: "0754"
-                        cancelled: false
-                        delayed: false
-                    hhe_weather: []
-                    lbg_weather: []
+                    trains:
+                      status: minor
+                      feed_ok: true
+                      delay_mins: 12
+                      flagged:
+                        scheduled: "07:42"
+                        expected: "07:54"
+                        state: delayed
+                        delay_mins: 12
+                      next_healthy: "07:54"
+                      departures:
+                        - scheduled: "07:42"
+                          expected: "07:54"
+                          state: delayed
+                          delay_mins: 12
+                          platform: "3"
+                          destination: "Bedford"
+                          arrival: "08:41"
+                          duration_mins: 47
+                        - scheduled: "07:54"
+                          expected: "07:54"
+                          state: on_time
+                          delay_mins: 0
+                          platform: "3"
+                          destination: "Cambridge"
+                          arrival: "08:42"
+                          duration_mins: 48
+                    weather:
+                      feed_ok: true
+                      alert: null
+                      hhe:
+                        condition: cloud
+                        temp_c: 11.0
+                        min_morning_temp_c: 9.0
+                        first_rain_hour: null
+                      lbg: null
                 disruptedWithRain:
                   summary: Cancelled service plus rain cue
                   value:
                     active: true
-                    train_feed_ok: true
-                    services:
-                      - atoc_code: "TL"
-                        booked_departure: "0742"
-                        realtime_departure: null
-                        cancelled: true
-                        delayed: false
-                      - atoc_code: "TL"
-                        booked_departure: "0802"
-                        realtime_departure: "0802"
-                        cancelled: false
-                        delayed: false
-                    hhe_weather:
-                      - hour: 17
-                        temperature_c: 12.0
-                        precipitation_probability: 80
-                        precipitation_mm: 1.5
-                    lbg_weather: []
+                    trains:
+                      status: disrupted
+                      feed_ok: true
+                      delay_mins: 0
+                      flagged:
+                        scheduled: "07:42"
+                        expected: null
+                        state: cancelled
+                        delay_mins: null
+                      next_healthy: "08:02"
+                      departures:
+                        - scheduled: "07:42"
+                          expected: null
+                          state: cancelled
+                          delay_mins: null
+                          platform: "3"
+                          destination: "Bedford"
+                          arrival: null
+                          duration_mins: null
+                        - scheduled: "08:02"
+                          expected: "08:02"
+                          state: on_time
+                          delay_mins: 0
+                          platform: "3"
+                          destination: "Bedford"
+                          arrival: "08:49"
+                          duration_mins: 47
+                    weather:
+                      feed_ok: true
+                      alert:
+                        kind: rain
+                        hour: 17
+                        station: hhe
+                        temp_c: 12.0
+                      hhe:
+                        condition: rain
+                        temp_c: 12.0
+                        min_morning_temp_c: 10.0
+                        first_rain_hour: 17
+                      lbg: null
                 weatherOnly:
                   summary: Trains ok, frost or rain cue only
                   value:
                     active: true
-                    train_feed_ok: true
-                    services:
-                      - atoc_code: "TL"
-                        booked_departure: "0742"
-                        realtime_departure: "0742"
-                        cancelled: false
-                        delayed: false
-                    hhe_weather:
-                      - hour: 7
-                        temperature_c: 1.0
-                        precipitation_probability: 10
-                        precipitation_mm: 0.0
-                    lbg_weather: []
+                    trains:
+                      status: ok
+                      feed_ok: true
+                      delay_mins: 0
+                      flagged: null
+                      next_healthy: "07:42"
+                      departures:
+                        - scheduled: "07:42"
+                          expected: "07:42"
+                          state: on_time
+                          delay_mins: 0
+                          platform: "3"
+                          destination: "Bedford"
+                          arrival: "08:29"
+                          duration_mins: 47
+                    weather:
+                      feed_ok: true
+                      alert:
+                        kind: frost
+                        hour: null
+                        station: hhe
+                        temp_c: 1.0
+                      hhe:
+                        condition: frost
+                        temp_c: 1.0
+                        min_morning_temp_c: 1.0
+                        first_rain_hour: null
+                      lbg: null
                 feedError:
                   summary: Degraded train cue when upstream fails
                   value:
                     active: true
-                    train_feed_ok: false
-                    services: []
-                    hhe_weather: []
-                    lbg_weather: []
+                    trains:
+                      status: disrupted
+                      feed_ok: false
+                      delay_mins: 0
+                      flagged: null
+                      next_healthy: null
+                      departures: []
+                    weather:
+                      feed_ok: false
+                      alert: null
+                      hhe: null
+                      lbg: null
         "401":
           description: Missing or invalid Bearer token. Upstream APIs are not contacted.
           headers:
@@ -165,6 +241,13 @@ components:
         - "NEXT 07:54"
         - "RAIN 17:00"
 
+    TimeHhMm:
+      type: string
+      pattern: "^[0-2][0-9]:[0-5][0-9]$"
+      maxLength: 5
+      examples:
+        - "07:42"
+
     TrainSeverity:
       type: string
       enum: [inactive, ok, minor, disrupted]
@@ -174,135 +257,162 @@ components:
         - `minor` — TL delay 5–14 minutes
         - `disrupted` — cancelled or delay ≥15 minutes (or degraded feed error)
 
-    TrainInfo:
+    DepartureState:
+      type: string
+      enum: [on_time, delayed, cancelled]
+
+    FlaggedDeparture:
       type: object
       additionalProperties: false
-      required: [status, line1, line2]
+      required: [scheduled, state]
+      properties:
+        scheduled:
+          $ref: "#/components/schemas/TimeHhMm"
+        expected:
+          oneOf:
+            - $ref: "#/components/schemas/TimeHhMm"
+            - type: "null"
+        state:
+          $ref: "#/components/schemas/DepartureState"
+        delay_mins:
+          type: [integer, "null"]
+          minimum: 0
+
+    TrainDeparture:
+      type: object
+      additionalProperties: false
+      required: [scheduled, state]
+      properties:
+        scheduled:
+          $ref: "#/components/schemas/TimeHhMm"
+        expected:
+          oneOf:
+            - $ref: "#/components/schemas/TimeHhMm"
+            - type: "null"
+        state:
+          $ref: "#/components/schemas/DepartureState"
+        delay_mins:
+          type: [integer, "null"]
+          minimum: 0
+        platform:
+          type: [string, "null"]
+          maxLength: 8
+        destination:
+          type: [string, "null"]
+          maxLength: 32
+        arrival:
+          oneOf:
+            - $ref: "#/components/schemas/TimeHhMm"
+            - type: "null"
+        duration_mins:
+          type: [integer, "null"]
+          minimum: 0
+
+    TrainCorridor:
+      type: object
+      additionalProperties: false
+      required: [status, feed_ok, delay_mins, departures]
       properties:
         status:
           $ref: "#/components/schemas/TrainSeverity"
-        line1:
-          $ref: "#/components/schemas/DisplayLine"
-        line2:
-          $ref: "#/components/schemas/DisplayLine"
-
-    WeatherInfo:
-      type: object
-      additionalProperties: false
-      required: [alert, summary]
-      properties:
-        alert:
+        feed_ok:
           type: boolean
-          description: True when rain or frost thresholds fire for HHE or LBG.
-        summary:
-          $ref: "#/components/schemas/DisplayLine"
-
-    DepartureSummary:
-      type: object
-      additionalProperties: false
-      required: [std, etd, cancelled]
-      properties:
-        std:
-          type: string
-          example: "10:49"
-        etd:
-          type: string
-          example: "On time"
-        platform:
-          type: string
-          example: "3"
-        destination:
-          type: string
-          example: "Bedford"
-        arrival_lbg:
-          type: string
-          example: "11:36"
-        duration_mins:
+          description: False when upstream Rail Data Marketplace fetch or parse failed.
+        delay_mins:
           type: integer
           minimum: 0
-          example: 47
-        cancelled:
-          type: boolean
+          description: Delay in minutes for the flagged service (0 when ok, inactive, or unknown).
+        flagged:
+          oneOf:
+            - $ref: "#/components/schemas/FlaggedDeparture"
+            - type: "null"
+        next_healthy:
+          oneOf:
+            - $ref: "#/components/schemas/TimeHhMm"
+            - type: "null"
+        departures:
+          type: array
+          maxItems: 4
+          description: Up to 4 upcoming Thameslink departures from HHE calling at LBG.
+          items:
+            $ref: "#/components/schemas/TrainDeparture"
 
-    ServiceSnapshot:
+    WeatherCondition:
+      type: string
+      enum: [clear, cloud, fog, rain, frost, storm]
+
+    WeatherAlertKind:
+      type: string
+      enum: [rain, frost]
+
+    CorridorStation:
+      type: string
+      enum: [hhe, lbg]
+
+    WeatherAlert:
       type: object
       additionalProperties: false
-      required: [atoc_code, booked_departure, cancelled, delayed]
+      required: [kind, station, temp_c]
       properties:
-        atoc_code:
-          type: string
-          maxLength: 8
-          example: "TL"
-        booked_departure:
-          type: string
-          maxLength: 8
-          example: "0742"
-        realtime_departure:
-          type: [string, "null"]
-          maxLength: 8
-          example: "0754"
-        cancelled:
-          type: boolean
-        delayed:
-          type: boolean
-
-    HourlyWeather:
-      type: object
-      additionalProperties: false
-      required: [hour, temperature_c, precipitation_probability, precipitation_mm]
-      properties:
+        kind:
+          $ref: "#/components/schemas/WeatherAlertKind"
         hour:
-          type: integer
-          minimum: 0
-          maximum: 23
-        temperature_c:
-          type: number
-        precipitation_probability:
-          type: integer
-          minimum: 0
-          maximum: 100
-        precipitation_mm:
-          type: number
-        weather_code:
           type: [integer, "null"]
           minimum: 0
-          maximum: 99
-          description: WMO weather interpretation code from Open-Meteo.
+          maximum: 23
+        station:
+          $ref: "#/components/schemas/CorridorStation"
+        temp_c:
+          type: number
+
+    StationWeather:
+      type: object
+      additionalProperties: false
+      required: [condition, temp_c]
+      properties:
+        condition:
+          $ref: "#/components/schemas/WeatherCondition"
+        temp_c:
+          type: number
+        min_morning_temp_c:
+          type: [number, "null"]
+        first_rain_hour:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 23
+
+    CorridorWeather:
+      type: object
+      additionalProperties: false
+      required: [feed_ok]
+      properties:
+        feed_ok:
+          type: boolean
+          description: False when upstream Open-Meteo fetch or parse failed.
+        alert:
+          oneOf:
+            - $ref: "#/components/schemas/WeatherAlert"
+            - type: "null"
+        hhe:
+          oneOf:
+            - $ref: "#/components/schemas/StationWeather"
+            - type: "null"
+        lbg:
+          oneOf:
+            - $ref: "#/components/schemas/StationWeather"
+            - type: "null"
 
     TickerPayload:
       type: object
       additionalProperties: false
-      required: [active, train_feed_ok, services, hhe_weather, lbg_weather]
+      required: [active, trains, weather]
       properties:
         active:
           type: boolean
           description: |
             True for live edge responses; false when the Pico synthesizes an
             inactive state outside the commute window.
-        train_feed_ok:
-          type: boolean
-          description: False when upstream Rail Data Marketplace fetch or parse failed.
-        services:
-          type: array
-          maxItems: 16
-          description: Raw departure board snapshots for on-device Thameslink evaluation.
-          items:
-            $ref: "#/components/schemas/ServiceSnapshot"
-        hhe_weather:
-          type: array
-          maxItems: 24
-          description: Hourly weather forecast samples for Haywards Heath (HHE).
-          items:
-            $ref: "#/components/schemas/HourlyWeather"
-        lbg_weather:
-          type: array
-          maxItems: 24
-          description: Hourly weather forecast samples for London Bridge (LBG).
-          items:
-            $ref: "#/components/schemas/HourlyWeather"
-        departures:
-          type: array
-          maxItems: 4
-          description: Up to 4 upcoming Thameslink departures from HHE calling at LBG.
-          items:
-            $ref: "#/components/schemas/DepartureSummary"
+        trains:
+          $ref: "#/components/schemas/TrainCorridor"
+        weather:
+          $ref: "#/components/schemas/CorridorWeather"

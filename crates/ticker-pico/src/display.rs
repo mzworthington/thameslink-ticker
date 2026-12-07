@@ -135,30 +135,25 @@ impl DisplayState {
             return normal;
         }
         let next_tl = payload
-            .services
-            .iter()
-            .find(|s| s.atoc_code.as_str() == "TL")
-            .and_then(|s| {
-                let raw = s.booked_departure.as_str();
-                match (raw.get(0..2), raw.get(2..4)) {
-                    (Some(hh), Some(mm)) if raw.len() == 4 => {
-                        let mut line = DisplayLine::empty();
-                        let _ =
-                            core::fmt::Write::write_fmt(&mut line, format_args!("{hh}:{mm} OK"));
-                        Some(line)
-                    }
-                    _ => None,
-                }
-            })
-            .unwrap_or_else(|| DisplayLine::from_truncated("TICKER OK"));
-
-        let weather_summary = payload.hhe_weather.first().map(|sample| {
-            let cond = sample.weather_code.map_or(
-                ticker_protocol::WeatherCondition::Clear,
-                ticker_protocol::WeatherCondition::from_wmo,
+            .trains
+            .next_healthy
+            .as_ref()
+            .or_else(|| payload.trains.departures.first().map(|d| &d.scheduled))
+            .map_or_else(
+                || DisplayLine::from_truncated("TICKER OK"),
+                |scheduled| {
+                    let mut line = DisplayLine::empty();
+                    let _ = core::fmt::Write::write_fmt(
+                        &mut line,
+                        format_args!("{} OK", scheduled.as_str()),
+                    );
+                    line
+                },
             );
+
+        let weather_summary = payload.weather.hhe.map(|station| {
             let mut line = DisplayLine::empty();
-            let prefix = match cond {
+            let prefix = match station.condition {
                 ticker_protocol::WeatherCondition::Clear => "SUN",
                 ticker_protocol::WeatherCondition::Cloud => "CLOUD",
                 ticker_protocol::WeatherCondition::Fog => "FOG",
@@ -168,7 +163,7 @@ impl DisplayState {
             };
             let _ = core::fmt::Write::write_fmt(
                 &mut line,
-                format_args!("{prefix} {:.0}C", sample.temperature_c),
+                format_args!("{prefix} {:.0}C", station.temp_c),
             );
             line
         });

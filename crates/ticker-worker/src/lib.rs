@@ -15,15 +15,14 @@ pub use auth::{authorize_bearer, handle_authenticated_poll, AuthOutcome};
 pub use docs_route::{match_docs_route, DocsResponse, OPENAPI_SPEC_YAML, SWAGGER_UI_HTML};
 pub use edge::{plan_edge_get, plan_edge_get_async, EdgePlan};
 pub use meteo::{
-    corridor_weather_from_meteo_result, open_meteo_forecast_url, parse_open_meteo_forecast,
-    CorridorWeather, MeteoError, HHE_COORDS, LBG_COORDS, OPEN_METEO_BASE_URL,
-    OPEN_METEO_USER_AGENT,
+    meteo_forecast_from_result, open_meteo_forecast_url, parse_open_meteo_forecast, MeteoError,
+    MeteoForecast, HHE_COORDS, LBG_COORDS, OPEN_METEO_BASE_URL, OPEN_METEO_USER_AGENT,
 };
 pub use rdm::{
-    next_thameslink_departures, parse_rdm_departure_board,
-    raw_services_and_departures_from_rdm_result, rdm_departure_board_url, DepartureSummary,
-    RdmError, RdmService, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
-    RDM_LDBWS_BASE_URL, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    next_thameslink_departures, parse_rdm_departure_board, rdm_departure_board_url,
+    services_and_departures_from_rdm_result, RdmError, RdmService, RDM_API_KEY_HEADER,
+    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_LDBWS_BASE_URL, RDM_MAX_DEPARTURES,
+    RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 pub use ticker_protocol::TickerPayload;
 

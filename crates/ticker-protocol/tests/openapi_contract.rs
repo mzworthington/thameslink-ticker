@@ -41,16 +41,28 @@ fn openapi_ticker_payload_required_fields_match_rust_shape() {
         .unwrap();
 
     let names: Vec<&str> = required.iter().filter_map(Value::as_str).collect();
+    assert_eq!(names, vec!["active", "trains", "weather"]);
+
+    let train_required: Vec<&str> = root
+        .pointer("/components/schemas/TrainCorridor/required")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     assert_eq!(
-        names,
-        vec![
-            "active",
-            "train_feed_ok",
-            "services",
-            "hhe_weather",
-            "lbg_weather"
-        ]
+        train_required,
+        vec!["status", "feed_ok", "delay_mins", "departures"]
     );
+
+    let weather_required: Vec<&str> = root
+        .pointer("/components/schemas/CorridorWeather/required")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert_eq!(weather_required, vec!["feed_ok"]);
 }
 
 #[test]

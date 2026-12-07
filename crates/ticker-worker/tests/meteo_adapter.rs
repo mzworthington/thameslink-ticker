@@ -1,7 +1,7 @@
 use ticker_protocol::{evaluate_weather_windows, WeatherInfo};
 use ticker_worker::{
-    corridor_weather_from_meteo_result, open_meteo_forecast_url, parse_open_meteo_forecast,
-    CorridorWeather, MeteoError, OPEN_METEO_BASE_URL,
+    meteo_forecast_from_result, open_meteo_forecast_url, parse_open_meteo_forecast, MeteoError,
+    MeteoForecast, OPEN_METEO_BASE_URL,
 };
 
 #[allow(clippy::expect_used)]
@@ -126,32 +126,24 @@ fn skips_null_hours_safely() {
 
 #[test]
 fn upstream_or_json_errors_degrade_quietly_to_none() {
+    let empty = MeteoForecast {
+        hhe: Vec::new(),
+        lbg: Vec::new(),
+    };
     assert_eq!(
-        corridor_weather_from_meteo_result(Err(MeteoError::Transport)),
-        CorridorWeather {
-            hhe: Vec::new(),
-            lbg: Vec::new()
-        }
+        meteo_forecast_from_result(Err(MeteoError::Transport)),
+        (false, empty.clone())
     );
     assert_eq!(
-        corridor_weather_from_meteo_result(Err(MeteoError::HttpStatus(503))),
-        CorridorWeather {
-            hhe: Vec::new(),
-            lbg: Vec::new()
-        }
+        meteo_forecast_from_result(Err(MeteoError::HttpStatus(503))),
+        (false, empty.clone())
     );
     assert_eq!(
-        corridor_weather_from_meteo_result(Ok("not-json")),
-        CorridorWeather {
-            hhe: Vec::new(),
-            lbg: Vec::new()
-        }
+        meteo_forecast_from_result(Ok("not-json")),
+        (false, empty.clone())
     );
     assert_eq!(
-        corridor_weather_from_meteo_result(Ok("[{\"hourly\":{}}]")),
-        CorridorWeather {
-            hhe: Vec::new(),
-            lbg: Vec::new()
-        }
+        meteo_forecast_from_result(Ok("[{\"hourly\":{}}]")),
+        (false, empty)
     );
 }

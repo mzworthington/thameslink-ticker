@@ -37,7 +37,7 @@ impl EdgeHttpClient for ScriptedClient {
 
 #[test]
 fn authorized_poll_decodes_ticker_payload_without_heap() {
-    let body = br#"{"active":true,"train_feed_ok":true,"services":[{"atoc_code":"TL","booked_departure":"0742","realtime_departure":"0754","cancelled":false,"delayed":false}],"hhe_weather":[],"lbg_weather":[]}"#;
+    let body = br#"{"active":true,"trains":{"status":"minor","feed_ok":true,"delay_mins":12,"flagged":{"scheduled":"07:42","expected":"07:54","state":"delayed","delay_mins":12},"next_healthy":null,"departures":[]},"weather":{"feed_ok":true,"alert":null,"hhe":null,"lbg":null}}"#;
     let mut client = ScriptedClient {
         status: 200,
         body,
@@ -59,7 +59,7 @@ fn authorized_poll_decodes_ticker_payload_without_heap() {
     )];
     assert_eq!(
         payload,
-        TickerPayload::from_slices(true, true, &expected_services, &[], &[])
+        TickerPayload::from_sources(true, true, &expected_services, &[], true, &[], &[])
     );
 }
 
@@ -80,7 +80,7 @@ fn unauthorized_poll_returns_auth_error_without_decode() {
 #[test]
 fn skips_http_outside_commute_window_and_polls_inside_or_forced() {
     let body =
-        br#"{"active":true,"train_feed_ok":true,"services":[],"hhe_weather":[],"lbg_weather":[]}"#;
+        br#"{"active":true,"trains":{"status":"ok","feed_ok":true,"delay_mins":0,"departures":[]},"weather":{"feed_ok":true}}"#;
     let mut client = ScriptedClient {
         status: 200,
         body,

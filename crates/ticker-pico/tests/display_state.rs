@@ -13,7 +13,7 @@ fn inactive_or_ok_without_weather_maps_to_blank_display() {
         false,
         false,
     )];
-    let ok_quiet = TickerPayload::from_slices(true, true, &services, &[], &[]);
+    let ok_quiet = TickerPayload::from_sources(true, true, &services, &[], true, &[], &[]);
     assert!(DisplayState::from_payload(&ok_quiet).is_blank());
 }
 
@@ -23,7 +23,7 @@ fn minor_and_disrupted_use_visual_map_borders_and_lines() {
         ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
         ServiceSnapshot::new("TL", "0758", Some("0758"), false, false),
     ];
-    let minor = TickerPayload::from_slices(true, true, &minor_services, &[], &[]);
+    let minor = TickerPayload::from_sources(true, true, &minor_services, &[], true, &[], &[]);
     let state = DisplayState::from_payload(&minor);
     let border = state.border.expect("minor border");
     assert_eq!(border.width_px, 1);
@@ -43,7 +43,8 @@ fn minor_and_disrupted_use_visual_map_borders_and_lines() {
         precipitation_mm: 1.2,
         weather_code: Some(63),
     }];
-    let disrupted = TickerPayload::from_slices(true, true, &disrupted_services, &rain, &[]);
+    let disrupted =
+        TickerPayload::from_sources(true, true, &disrupted_services, &[], true, &rain, &[]);
     let state = DisplayState::from_payload(&disrupted);
     let border = state.border.expect("disrupted border");
     assert_eq!(border.width_px, 2);
@@ -71,7 +72,7 @@ fn weather_only_shows_bottom_cue_without_train_border() {
         precipitation_mm: 0.8,
         weather_code: Some(61),
     }];
-    let payload = TickerPayload::from_slices(true, true, &services, &rain, &[]);
+    let payload = TickerPayload::from_sources(true, true, &services, &[], true, &rain, &[]);
     let state = DisplayState::from_payload(&payload);
     assert!(state.border.is_none());
     assert_eq!(state.line1.as_str(), "");
@@ -98,7 +99,7 @@ fn debug_fallback_lights_ok_state_without_overriding_alerts() {
         precipitation_mm: 0.0,
         weather_code: Some(0),
     }];
-    let ok = TickerPayload::from_slices(true, true, &services, &weather, &[]);
+    let ok = TickerPayload::from_sources(true, true, &services, &[], true, &weather, &[]);
     let fallback = DisplayState::debug_fallback(&ok);
     assert!(!fallback.is_blank());
     assert_eq!(fallback.line1.as_str(), "07:42 OK");

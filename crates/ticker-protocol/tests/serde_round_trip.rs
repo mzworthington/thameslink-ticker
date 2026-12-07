@@ -1,45 +1,21 @@
 use ticker_protocol::{HourlyWeather, ServiceSnapshot, TickerPayload, TrainSeverity};
 
 #[test]
-fn raw_payload_round_trips_and_evaluates() {
-    let mut services = heapless::Vec::new();
-    services
-        .push(ServiceSnapshot::new(
-            "TL",
-            "0742",
-            Some("0754"),
-            false,
-            false,
-        ))
-        .unwrap();
-    services
-        .push(ServiceSnapshot::new(
-            "TL",
-            "0754",
-            Some("0754"),
-            false,
-            false,
-        ))
-        .unwrap();
+fn domain_payload_round_trips_and_evaluates() {
+    let services = [
+        ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
+        ServiceSnapshot::new("TL", "0754", Some("0754"), false, false),
+    ];
 
-    let mut hhe_weather = heapless::Vec::new();
-    hhe_weather
-        .push(HourlyWeather {
-            hour: 17,
-            temperature_c: 12.0,
-            precipitation_probability: 80,
-            precipitation_mm: 1.5,
-            weather_code: Some(63),
-        })
-        .unwrap();
+    let hhe_weather = [HourlyWeather {
+        hour: 17,
+        temperature_c: 12.0,
+        precipitation_probability: 80,
+        precipitation_mm: 1.5,
+        weather_code: Some(63),
+    }];
 
-    let payload = TickerPayload {
-        active: true,
-        train_feed_ok: true,
-        services,
-        hhe_weather,
-        lbg_weather: heapless::Vec::new(),
-    };
+    let payload = TickerPayload::from_sources(true, true, &services, &[], true, &hhe_weather, &[]);
 
     let json = serde_json::to_string(&payload).expect("serialize");
     let decoded: TickerPayload = serde_json::from_str(&json).expect("deserialize");

@@ -2,7 +2,7 @@ use ticker_protocol::{HourlyWeather, ServiceSnapshot, TrainSeverity};
 use ticker_worker::aggregate_ticker_payload;
 
 #[test]
-fn aggregates_raw_services_and_weather_into_active_payload() {
+fn aggregates_sources_into_domain_payload() {
     let services = [
         ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
         ServiceSnapshot::new("TL", "0757", Some("0757"), false, false),
@@ -16,12 +16,14 @@ fn aggregates_raw_services_and_weather_into_active_payload() {
         weather_code: Some(61),
     }];
 
-    let payload = aggregate_ticker_payload(true, true, &services, &hours, &hours);
+    let payload = aggregate_ticker_payload(true, true, &services, &[], true, &hours, &hours);
     assert!(payload.active);
-    assert!(payload.train_feed_ok);
-    assert_eq!(payload.services.len(), 2);
-    assert_eq!(payload.hhe_weather.len(), 1);
-    assert_eq!(payload.lbg_weather.len(), 1);
+    assert!(payload.trains.feed_ok);
+    assert_eq!(payload.trains.status, TrainSeverity::Minor);
+    assert_eq!(payload.trains.delay_mins, 12);
+    assert!(payload.weather.feed_ok);
+    assert!(payload.weather.hhe.is_some());
+    assert!(payload.weather.lbg.is_some());
 
     let evaluated = payload.evaluate();
     assert_eq!(evaluated.train.status, TrainSeverity::Minor);
@@ -32,7 +34,7 @@ fn aggregates_raw_services_and_weather_into_active_payload() {
 
 #[test]
 fn inactive_gate_returns_quiet_payload() {
-    let payload = aggregate_ticker_payload(false, true, &[], &[], &[]);
+    let payload = aggregate_ticker_payload(false, true, &[], &[], true, &[], &[]);
     assert!(!payload.active);
     assert_eq!(payload.evaluate().train.status, TrainSeverity::Inactive);
 }

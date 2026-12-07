@@ -140,11 +140,11 @@ async fn poll_loop(
                     display_state = DisplayState::debug_fallback(&payload);
                 }
                 log::info!(
-                    "edge ok: active={} services={} hhe={} lbg={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
+                    "edge ok: active={} departures={} train_feed_ok={} weather_feed_ok={} blank={} train={:?} line1='{}' line2='{}' weather_alert={} weather='{}'",
                     payload.active,
-                    payload.services.len(),
-                    payload.hhe_weather.len(),
-                    payload.lbg_weather.len(),
+                    payload.trains.departures.len(),
+                    payload.trains.feed_ok,
+                    payload.weather.feed_ok,
                     display_state.is_blank(),
                     evaluated.train.status,
                     evaluated.train.line1.as_str(),
