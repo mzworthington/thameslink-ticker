@@ -45,4 +45,4 @@ Pinned in `mise.toml` (`mise install`): rustc/cargo with clippy + rustfmt + `was
 
 MCP: kit `default` in `.cursor/mcp.json`. Do not stack vendor profiles onto that file; use `wk mcp <profile> --project`, then `wk mcp restore --project`.
 
-Before handover: `cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test` (extend when CI exists).
+Before handover: `mise run verify` (or `cargo fmt --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-targets && cargo clippy -p ticker-worker --target wasm32-unknown-unknown -- -D warnings && cargo check -p ticker-pico --target thumbv8m.main-none-eabihf`).

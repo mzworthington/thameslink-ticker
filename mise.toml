@@ -26,11 +26,12 @@ description = "Add the RP2350 / Pico 2 W rustup target (firmware builds)"
 run = "rustup target add thumbv8m.main-none-eabihf"
 
 [tasks.verify]
-description = "Host workspace fmt, Clippy, tests, and Pico target check (matches CI verify)"
+description = "Host workspace fmt, Clippy, tests, Worker Wasm, and Pico target check (matches CI verify)"
 run = [
   "cargo fmt --check",
   "cargo clippy --workspace --all-targets --all-features -- -D warnings",
   "cargo test --workspace --all-targets",
+  "cargo clippy -p ticker-worker --target wasm32-unknown-unknown -- -D warnings",
   "cargo check -p ticker-pico --target thumbv8m.main-none-eabihf",
 ]
 

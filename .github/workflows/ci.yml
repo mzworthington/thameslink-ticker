@@ -48,6 +48,9 @@ jobs:
       - name: Test
         run: cargo test --workspace --all-targets
 
+      - name: Check Worker Wasm target
+        run: cargo clippy -p ticker-worker --target wasm32-unknown-unknown -- -D warnings
+
       - name: Check Pico firmware target
         run: cargo check -p ticker-pico --target thumbv8m.main-none-eabihf
 
