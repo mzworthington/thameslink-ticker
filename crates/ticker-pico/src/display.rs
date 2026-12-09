@@ -131,10 +131,7 @@ impl DisplayState {
     #[must_use]
     pub fn debug_fallback(payload: &TickerPayload) -> Self {
         let normal = Self::from_payload(payload);
-        if !normal.is_blank() {
-            return normal;
-        }
-        let next_tl = payload
+        let fallback_line1 = payload
             .trains
             .next_healthy
             .as_ref()
@@ -151,7 +148,7 @@ impl DisplayState {
                 },
             );
 
-        let weather_summary = payload.weather.hhe.map(|station| {
+        let fallback_weather = payload.weather.hhe.map(|station| {
             let mut line = DisplayLine::empty();
             let prefix = match station.condition {
                 ticker_protocol::WeatherCondition::Clear => "SUN",
@@ -168,14 +165,24 @@ impl DisplayState {
             line
         });
 
+        let has_train_alert = !normal.line1.as_str().is_empty();
+
         Self {
-            border: Some(BorderStyle {
+            border: normal.border.or(Some(BorderStyle {
                 width_px: 1,
                 color: Rgb8::AMBER,
-            }),
-            line1: next_tl,
-            line2: DisplayLine::from_truncated("BENCH DBG"),
-            weather_summary,
+            })),
+            line1: if has_train_alert {
+                normal.line1
+            } else {
+                fallback_line1
+            },
+            line2: if has_train_alert {
+                normal.line2
+            } else {
+                DisplayLine::from_truncated("BENCH DBG")
+            },
+            weather_summary: normal.weather_summary.or(fallback_weather),
         }
     }
 }

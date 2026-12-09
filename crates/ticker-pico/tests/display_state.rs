@@ -108,4 +108,38 @@ fn debug_fallback_lights_ok_state_without_overriding_alerts() {
         fallback.weather_summary.as_ref().map(DisplayLine::as_str),
         Some("SUN 10C")
     );
+
+    let minor_services = [
+        ServiceSnapshot::new("TL", "0742", Some("0754"), false, false),
+        ServiceSnapshot::new("TL", "0758", Some("0758"), false, false),
+    ];
+    let minor_with_clear_weather =
+        TickerPayload::from_sources(true, true, &minor_services, &[], true, &weather, &[]);
+    let minor_all = DisplayState::debug_fallback(&minor_with_clear_weather);
+    assert_eq!(minor_all.line1.as_str(), "07:42 +12m");
+    assert_eq!(minor_all.line2.as_str(), "NEXT 07:58");
+    assert_eq!(
+        minor_all.weather_summary.as_ref().map(DisplayLine::as_str),
+        Some("SUN 10C")
+    );
+
+    let rain = [HourlyWeather {
+        hour: 17,
+        temperature_c: 12.0,
+        precipitation_probability: 75,
+        precipitation_mm: 0.8,
+        weather_code: Some(61),
+    }];
+    let weather_alert_only =
+        TickerPayload::from_sources(true, true, &services, &[], true, &rain, &[]);
+    let weather_all = DisplayState::debug_fallback(&weather_alert_only);
+    assert_eq!(weather_all.line1.as_str(), "07:42 OK");
+    assert_eq!(weather_all.line2.as_str(), "BENCH DBG");
+    assert_eq!(
+        weather_all
+            .weather_summary
+            .as_ref()
+            .map(DisplayLine::as_str),
+        Some("RAIN 17:00")
+    );
 }
