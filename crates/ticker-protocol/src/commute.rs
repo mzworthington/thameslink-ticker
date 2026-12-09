@@ -1,5 +1,5 @@
-const COMMUTE_WINDOW_START_MINS: u32 = minutes_since_midnight(6, 45);
-const COMMUTE_WINDOW_END_MINS: u32 = minutes_since_midnight(9, 15);
+const COMMUTE_WINDOW_START_MINS: u32 = minutes_since_midnight(5, 0);
+const COMMUTE_WINDOW_END_MINS: u32 = minutes_since_midnight(8, 0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weekday {

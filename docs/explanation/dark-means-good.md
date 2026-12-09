@@ -28,7 +28,7 @@ flowchart TD
 
 | Topic | Rule |
 | --- | --- |
-| Commute window | Mon–Fri 06:45–09:15 Europe/London |
+| Commute window | Mon–Fri 05:00–08:00 Europe/London |
 | Noise | Delays under 5 minutes stay `ok` |
 | Minor | Thameslink delay 5–14 minutes |
 | Disrupted | Cancelled or delay ≥ 15 minutes, or degraded feed error |

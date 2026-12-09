@@ -14,7 +14,7 @@ sequenceDiagram
   participant OM as Open-Meteo
   participant Proto as ticker-protocol
 
-  Note over Pico: Inside UK commute window (Mon-Fri 06:45-09:15)
+  Note over Pico: Inside UK commute window (Mon-Fri 05:00-08:00)
   Pico->>Edge: GET / Authorization Bearer
   Edge->>Auth: Compare token constant-time
   alt missing or wrong token

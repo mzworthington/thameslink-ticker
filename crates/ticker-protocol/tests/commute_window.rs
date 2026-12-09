@@ -22,12 +22,30 @@ fn weekday_outside_hours_is_inactive() {
 
 #[test]
 fn weekday_morning_inside_window_is_active() {
-    let morning = UkCivilTime {
+    let before_start = UkCivilTime {
         weekday: Weekday::Thu,
-        hour: 7,
-        minute: 45,
+        hour: 4,
+        minute: 59,
     };
-    assert!(is_commute_window_uk(morning));
+    let start = UkCivilTime {
+        weekday: Weekday::Thu,
+        hour: 5,
+        minute: 0,
+    };
+    let end = UkCivilTime {
+        weekday: Weekday::Thu,
+        hour: 8,
+        minute: 0,
+    };
+    let after_end = UkCivilTime {
+        weekday: Weekday::Thu,
+        hour: 8,
+        minute: 1,
+    };
+    assert!(!is_commute_window_uk(before_start));
+    assert!(is_commute_window_uk(start));
+    assert!(is_commute_window_uk(end));
+    assert!(!is_commute_window_uk(after_end));
 }
 
 #[test]

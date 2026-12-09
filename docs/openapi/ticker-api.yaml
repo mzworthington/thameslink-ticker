@@ -34,7 +34,6 @@ paths:
 
         Always returns live domain-evaluated train and weather data; the Pico
         firmware gates its own polling to the weekday London commute window
-        (`06:45–09:15`, Mon–Fri).
       security:
         - bearerAuth: []
       responses:
