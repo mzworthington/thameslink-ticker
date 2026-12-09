@@ -12,7 +12,9 @@ pub use analytics::{
     AnalyticsSample, AnalyticsSink, AnalyticsWriteError, ANALYTICS_INDEX,
 };
 pub use auth::{authorize_bearer, handle_authenticated_poll, AuthOutcome};
-pub use docs_route::{match_docs_route, DocsResponse, OPENAPI_SPEC_YAML, SWAGGER_UI_HTML};
+pub use docs_route::{
+    match_docs_route, DocsResponse, FAVICON_SVG, OPENAPI_SPEC_YAML, SWAGGER_UI_HTML,
+};
 pub use edge::{plan_edge_get, plan_edge_get_async, EdgePlan};
 pub use meteo::{
     meteo_forecast_from_result, open_meteo_forecast_url, parse_open_meteo_forecast, MeteoError,

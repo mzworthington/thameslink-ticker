@@ -1,4 +1,11 @@
+<p align="left">
+  <img src="./docs/assets/logo.svg" alt="thameslink-ticker logo" width="64" height="64" />
+</p>
+
 # thameslink-ticker
+
+[![CI](https://img.shields.io/github/actions/workflow/status/mzworthington/thameslink-ticker/ci.yml?branch=main&style=for-the-badge&logo=github-actions&label=CI)](https://github.com/mzworthington/thameslink-ticker/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/mzworthington/thameslink-ticker/codeql.yml?branch=main&style=for-the-badge&logo=github&label=CodeQL)](https://github.com/mzworthington/thameslink-ticker/actions/workflows/codeql.yml)
 
 A dark-by-default doorway matrix for the Haywards Heath → London Bridge Thameslink commute. The panel stays black when trains and weather are fine, and lights only for real delays, cancellations, rain, or frost.
 
