@@ -6,7 +6,10 @@ use ticker_pico::{render_frame, DisplayState, FrameBuffer, FRAME_HEIGHT, FRAME_W
 const HALF_ROWS: usize = FRAME_HEIGHT / 2;
 const BCM_FIRST_BIT: u8 = 4;
 const BCM_BIT_COUNT: u8 = 8;
-const BASE_OE_HOLD_CYCLES: u32 = 40;
+const BASE_OE_HOLD_CYCLES: u32 = 120;
+// RP2350 runs at 150 MHz (~6.67 ns/cycle); 8 cycles (~53 ns) keeps CLK/LAT
+// pulses and data setup/hold within HUB75 shift-register timing over 3.3 V jumpers.
+const SIGNAL_HOLD_CYCLES: u32 = 8;
 
 pub struct Hub75Pins {
     pub r1: Output<'static>,
@@ -58,15 +61,22 @@ impl Hub75Pins {
                     self.g2.set_level(bit_level(bot.g >= threshold));
                     self.b2.set_level(bit_level(bot.b >= threshold));
 
+                    cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
                     self.clk.set_high();
+                    cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
                     self.clk.set_low();
                 }
 
+                cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
                 self.lat.set_high();
+                cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
                 self.lat.set_low();
+                cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
+
                 self.oe.set_low();
                 cortex_m::asm::delay(hold_cycles);
                 self.oe.set_high();
+                cortex_m::asm::delay(SIGNAL_HOLD_CYCLES);
             }
         }
     }
