@@ -5,6 +5,7 @@ mod docs_route;
 mod edge;
 mod meteo;
 mod rdm;
+mod watchdog;
 
 pub use aggregate::{aggregate_ticker_payload, feed_error_train};
 pub use analytics::{
@@ -27,7 +28,14 @@ pub use rdm::{
     RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 pub use ticker_protocol::TickerPayload;
+pub use watchdog::{
+    format_alert_notification, format_recovery_notification, plan_watchdog_alarm,
+    plan_watchdog_reset, WatchdogNotification, WatchdogTransition, WATCHDOG_ALERTED_KEY,
+    WATCHDOG_LAST_SEEN_KEY, WATCHDOG_OBJECT_NAME, WATCHDOG_RESET_PATH, WATCHDOG_TIMEOUT_MS,
+};
 
+#[cfg(target_arch = "wasm32")]
+mod watchdog_do;
 #[cfg(target_arch = "wasm32")]
 mod worker_fetch;
 

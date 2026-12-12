@@ -10,9 +10,9 @@ use crate::{
     aggregate_ticker_payload, analytics_sample_from_payload, analytics_sample_unauthorized,
     emit_analytics_sample, match_docs_route, meteo_forecast_from_result, open_meteo_forecast_url,
     plan_edge_get_async, rdm_departure_board_url, services_and_departures_from_rdm_result,
-    AnalyticsSample, AnalyticsSink, AnalyticsWriteError, EdgePlan, MeteoError, RdmError,
-    OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER, RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS,
-    RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
+    watchdog_do::reset_watchdog_from_env, AnalyticsSample, AnalyticsSink, AnalyticsWriteError,
+    EdgePlan, MeteoError, RdmError, OPEN_METEO_USER_AGENT, RDM_API_KEY_HEADER,
+    RDM_DEFAULT_NUM_ROWS, RDM_DESTINATION_CRS, RDM_MAX_DEPARTURES, RDM_ORIGIN_CRS, RDM_USER_AGENT,
 };
 use ticker_protocol::TickerPayload;
 
@@ -36,7 +36,7 @@ impl AnalyticsSink for WorkersAnalyticsSink {
 }
 
 #[event(fetch)]
-pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+pub async fn fetch(req: Request, env: Env, ctx: Context) -> Result<Response> {
     if req.method() == Method::Get {
         if let Some(docs) = match_docs_route(&req.path()) {
             let mut resp = Response::ok(docs.body)?;
@@ -67,6 +67,10 @@ pub async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
             cache_max_age,
         } => {
             emit_from_env(&env, &analytics_sample_from_payload(&payload));
+            let watchdog_env = env.clone();
+            ctx.wait_until(async move {
+                reset_watchdog_from_env(&watchdog_env).await;
+            });
             json_cached(&payload, cache_max_age)
         }
     }

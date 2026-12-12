@@ -22,3 +22,15 @@ type = "CompiledWasm"
 [[analytics_engine_datasets]]
 binding = "ANALYTICS"
 dataset = "thameslink_ticker_events"
+
+[[durable_objects.bindings]]
+name = "WATCHDOG"
+class_name = "PicoWatchdog"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PicoWatchdog"]
+
+[[send_email]]
+name = "ALERT_EMAIL"
+destination_address = "matt@siliconpanda.com"

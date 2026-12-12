@@ -3,3 +3,4 @@ config:
   thameslink-ticker:zoneName: mzworthington.co.uk
   thameslink-ticker:hostname: thameslink-ticker.mzworthington.co.uk
   thameslink-ticker:workerName: thameslink-ticker
+  thameslink-ticker:alertEmail: matt@siliconpanda.com

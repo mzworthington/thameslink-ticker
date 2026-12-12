@@ -12,6 +12,7 @@ const accountId = config.require("accountId");
 const zoneName = config.get("zoneName") ?? "mzworthington.co.uk";
 const hostname = config.get("hostname") ?? "thameslink-ticker.mzworthington.co.uk";
 const workerName = config.get("workerName") ?? "thameslink-ticker";
+const alertEmail = config.get("alertEmail") ?? "matt@siliconpanda.com";
 
 // Worker binding stays `THAMESLINK_TICKER_API_KEY`; CI/local may also supply `THAMESLINK_TICKER_API_KEY`.
 const tickerApiKey = pulumi.secret(
@@ -50,7 +51,21 @@ const workerScript = new cloudflare.WorkersScript("thameslink-ticker-worker", {
       type: "analytics_engine",
       dataset: "thameslink_ticker_events",
     },
+    {
+      name: "WATCHDOG",
+      type: "durable_object_namespace",
+      className: "PicoWatchdog",
+    },
+    {
+      name: "ALERT_EMAIL",
+      type: "send_email",
+      destinationAddress: alertEmail,
+    },
   ],
+  migrations: {
+    newTag: "v1",
+    newSqliteClasses: ["PicoWatchdog"],
+  },
 });
 
 const workerDomain = new cloudflare.WorkersCustomDomain("thameslink-ticker-domain", {

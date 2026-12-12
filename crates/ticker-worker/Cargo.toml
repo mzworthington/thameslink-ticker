@@ -19,4 +19,5 @@ subtle = "2.6"
 ticker-protocol = { path = "../ticker-protocol" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
 worker = "0.9"

@@ -2356,6 +2356,7 @@ dependencies = [
  "serde_json",
  "subtle",
  "ticker-protocol",
+ "wasm-bindgen",
  "worker",
 ]
 
